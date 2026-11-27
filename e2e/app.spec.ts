@@ -140,6 +140,24 @@ test("locations: put, path, contents, remove", async ({ page }) => {
   await expect(T(page, "item-card").filter({ hasText: "Hammer" })).toContainText("in Basement › Box 3");
 });
 
+test("long location paths are collapsed", async ({ page }) => {
+  await login(page);
+  let location: string | undefined;
+  for (const name of ["House", "Basement", "Shelf", "Box", "Bag"]) {
+    location = (await createItem(page, { name, location })).item.id;
+  }
+  const { item } = await createItem(page, { name: "Key", location });
+  await page.goto(`${CONTEXT}/#item/${item.id}`);
+  // The collapsed part is an "…" icon button that expands the full path
+  await expect(T(page, "location-path")).toHaveText("›Shelf›Box›Bag");
+  await T(page, "location-path").screenshot({ path: "test-results/shots/collapsed-path.png" });
+  await T(page, "location-path").getByRole("button", { name: "Show path" }).click();
+  await expect(T(page, "location-path")).toHaveText("House›Basement›Shelf›Box›Bag");
+  await page.getByRole("link", { name: "search" }).click();
+  await T(page, "search-input").fill("key");
+  await expect(T(page, "item-card").filter({ hasText: "Key" })).toContainText("in … › Shelf › Box › Bag");
+});
+
 test("trash: delete, undo, restore, empty", async ({ page }) => {
   await login(page);
   const { item: shelf } = await createItem(page, { name: "Shelf" });

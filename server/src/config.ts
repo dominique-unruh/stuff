@@ -28,6 +28,12 @@ export function normalizeContext(context: string): string {
   return c;
 }
 
+function parsePort(value: string): number {
+  const port = Number(value);
+  if (!Number.isInteger(port) || port <= 0 || port > 65535) throw new Error(`Invalid STUFF_HTTP_PORT: ${JSON.stringify(value)}`);
+  return port;
+}
+
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   const production = env.NODE_ENV === "production";
   let secret = env.APPLICATION_SECRET ?? "";
@@ -41,7 +47,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   if (devLogin && production) throw new Error("STUFF_DEV_LOGIN must not be used with NODE_ENV=production");
   if (devLogin) console.warn("WARNING: STUFF_DEV_LOGIN=1, anybody can log in as any user!");
   return {
-    port: Number(env.STUFF_PORT ?? env.PORT ?? 9000),
+    // Not STUFF_PORT: Kubernetes sets STUFF_PORT=tcp://... for a Service named "stuff"
+    port: parsePort(env.STUFF_HTTP_PORT ?? "9000"),
     host: env.STUFF_HOST ?? "0.0.0.0",
     dbRoot: resolve(env.STUFF_DB_ROOT ?? "data/stuff-db"),
     googleClientId: env.STUFF_GOOGLE_CLIENT_ID ?? "796395836430-7k31sqvsd99ih8f6q7q3fd4rjmplch6h.apps.googleusercontent.com",

@@ -23,7 +23,7 @@ export default defineConfig({
     url: `http://localhost:${PORT}${CONTEXT}/login`,
     reuseExistingServer: false,
     env: {
-      STUFF_PORT: String(PORT),
+      STUFF_HTTP_PORT: String(PORT),
       STUFF_CONTEXT: CONTEXT,
       STUFF_DB_ROOT: DB_ROOT,
       STUFF_DEV_LOGIN: "1",

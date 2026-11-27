@@ -12,7 +12,7 @@ RUN npm run build && npm prune --omit=dev --no-audit --no-fund
 
 FROM node:24-trixie-slim@sha256:4d00acb4bcc42c454c4eb801526f7ad7f772ea3bd4fd168c5cc2e384abcbb9d4
 ENV NODE_ENV=production \
-    STUFF_PORT=9000 \
+    STUFF_HTTP_PORT=9000 \
     STUFF_DB_ROOT=/opt/stuff-db \
     STUFF_CONTEXT=/people/unruh/stuff \
     STUFF_ALLOWED_HOSTS=qis.rwth-aachen.de,centroid.qis.rwth-aachen.de,localhost

@@ -22,7 +22,7 @@ export interface RawItem {
 function toItem(raw: RawItem): Item {
   const item: Item = {
     id: String(raw.id), name: raw.name, description: raw.description ?? "",
-    photos: raw.photos ?? [], codes: raw.codes ?? [], lastModified: raw.lastmodified,
+    photos: raw.photos ?? [], codes: raw.codes ?? [], files: [], lastModified: raw.lastmodified,
   };
   if (raw.location !== undefined) item.location = String(raw.location);
   if (raw.prevlocation !== undefined) item.previousLocation = String(raw.prevlocation);

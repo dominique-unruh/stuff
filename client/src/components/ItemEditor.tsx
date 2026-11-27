@@ -25,11 +25,14 @@ import { useDirtyRegistration, usePage } from "../state.ts";
 import { resolveItemLinks, externalizeItemLinks } from "../urls.ts";
 import { PhotosEditor } from "./PhotosEditor.tsx";
 import { CodesEditor } from "./Codes.tsx";
+import { AttachmentsEditor } from "./Attachments.tsx";
 import { LocationEditor } from "./LocationEditor.tsx";
 
-type Field = "name" | "description" | "photos" | "codes" | "location";
-const FIELDS: Field[] = ["name", "description", "photos", "codes", "location"];
-const FIELD_LABELS: Record<Field, string> = { name: "name", description: "description", photos: "photos", codes: "codes", location: "location" };
+type Field = "name" | "description" | "photos" | "codes" | "files" | "location";
+const FIELDS: Field[] = ["name", "description", "photos", "codes", "files", "location"];
+const FIELD_LABELS: Record<Field, string> = {
+  name: "name", description: "description", photos: "photos", codes: "codes", files: "attachments", location: "location",
+};
 
 function fieldEqual(a: Item, b: Item, f: Field): boolean {
   const x = a[f], y = b[f];
@@ -98,9 +101,9 @@ export function ItemEditor({ initial, baseVersion, latestVersion, refreshError, 
     let droppedPhotos = 0;
     if (mode === "create" && toSave.id !== "") {
       // "Save as new item" after the item was deleted: its photo files cannot be referenced
-      const kept = toSave.photos.filter(p => parseExtendedUrl(p).kind !== "file");
-      droppedPhotos = toSave.photos.length - kept.length;
-      toSave = { ...toSave, id: "", photos: kept };
+      const isLocal = (p: string) => parseExtendedUrl(p).kind === "file";
+      droppedPhotos = toSave.photos.filter(isLocal).length + toSave.files.filter(isLocal).length;
+      toSave = { ...toSave, id: "", photos: toSave.photos.filter(p => !isLocal(p)), files: toSave.files.filter(p => !isLocal(p)) };
     }
     savingRef.current = true;
     setSaving(true);
@@ -108,7 +111,7 @@ export function ItemEditor({ initial, baseVersion, latestVersion, refreshError, 
       const result = mode === "create" ? await api.createItem(toSave) : await api.updateItem(toSave, version);
       setConflict(null);
       afterWrite(result);
-      notify.success(droppedPhotos > 0 ? `Saved as a new item (without ${droppedPhotos} photo(s) of the deleted item)` : "Saved");
+      notify.success(droppedPhotos > 0 ? `Saved as a new item (without ${droppedPhotos} photo(s)/attachment(s) of the deleted item)` : "Saved");
       onSaved(result);
     } catch (e) {
       if (e instanceof ApiError && e.conflict) {
@@ -198,7 +201,8 @@ export function ItemEditor({ initial, baseVersion, latestVersion, refreshError, 
       />
       <Box sx={{ mt: 2 }}>
         <PhotosEditor photos={edited.photos} initiallyOpenCamera={initiallyOpenCamera} onPendingChange={setPendingPhotos}
-          onChange={f => update(i => ({ ...i, photos: f(i.photos) }))} />
+          onChange={f => update(i => ({ ...i, photos: f(i.photos) }))}
+          onAttach={url => update(i => ({ ...i, files: [...i.files, url] }))} />
       </Box>
       <Box sx={{ mt: 2 }}>
         <LocationEditor itemId={edited.id || undefined} location={edited.location} previousLocation={edited.previousLocation}
@@ -213,6 +217,12 @@ export function ItemEditor({ initial, baseVersion, latestVersion, refreshError, 
       <Box sx={{ mt: 2 }}>
         <CodesEditor codes={edited.codes} onChange={f => update(i => ({ ...i, codes: f(i.codes) }))} />
       </Box>
+      {/* Same order as on the item page: photos, location, description, codes, attachments */}
+      {edited.files.length > 0 && (
+        <Box sx={{ mt: 2 }}>
+          <AttachmentsEditor files={edited.files} onChange={f => update(i => ({ ...i, files: f(i.files) }))} />
+        </Box>
+      )}
       </Box>
 
       <Dialog open={confirmCancel} onClose={() => setConfirmCancel(false)}>

@@ -1,6 +1,26 @@
-/** Preparing uploaded image files. */
+/** Preparing uploaded files (photos and attachments). */
 
 const MAX_DIMENSION = 2560;
+/** Uploads travel as base64 inside a JSON request (server limit 64 MB incl. overhead) */
+export const MAX_ATTACHMENT_BYTES = 40 * 1024 * 1024;
+
+/** Whether an uploaded file is treated as a photo (otherwise it becomes an attachment). */
+export function isPhotoFile(file: File): boolean {
+  return file.type.startsWith("image/") && file.type !== "image/svg+xml";
+}
+
+/** Data URL of an attachment, with its original file name as `name` parameter. */
+export async function attachmentToDataUrl(file: File): Promise<string> {
+  if (file.size > MAX_ATTACHMENT_BYTES) {
+    throw new Error(`The file is too large (max. ${MAX_ATTACHMENT_BYTES / 1024 / 1024} MB)`);
+  }
+  if (file.size === 0) throw new Error("The file is empty");
+  const url = await readAsDataUrl(file);
+  const comma = url.indexOf(",");
+  let header = url.slice(5, comma).replace(/;base64$/, "");
+  if (header === "" || header === "application/octet-stream") header = file.type || "application/octet-stream";
+  return `data:${header};name=${encodeURIComponent(file.name)};base64,${url.slice(comma + 1)}`;
+}
 
 function readAsDataUrl(file: Blob): Promise<string> {
   return new Promise((resolve, reject) => {

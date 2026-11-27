@@ -124,7 +124,7 @@ export async function buildApp(config: Config, options: AppOptions): Promise<Fas
   for (const file of ["favicon.png", "no-photo.jpg"]) {
     app.get(p(`/${file}`), async (_request, reply) => {
       const data = await readFile(join(options.clientDir, file));
-      return reply.type(contentTypeForFile(file)).header("Cache-Control", "public, max-age=86400").send(data);
+      return reply.type(contentTypeForFile(file).type).header("Cache-Control", "public, max-age=86400").send(data);
     });
   }
 
@@ -266,8 +266,11 @@ export async function buildApp(config: Config, options: AppOptions): Promise<Fas
     } catch {
       return reply.code(404).send("Not found");
     }
-    return reply.type(contentTypeForFile(file))
+    const { type, inline } = contentTypeForFile(file);
+    // Files that could run scripts in our origin (HTML, SVG, ...) are only offered for download
+    return reply.type(type)
       .header("Cache-Control", "private, max-age=604800, immutable")
+      .header("Content-Disposition", `${inline ? "inline" : "attachment"}; filename="${file}"`)
       .send(createReadStream(path));
   });
 

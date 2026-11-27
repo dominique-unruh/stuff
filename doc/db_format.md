@@ -47,9 +47,11 @@ The content of the file is YAML with the following supported tags:
   * `content` is the actual content of the QR/barcode
   * UTF-8 is used to encode non-ASCII `content` (if the barcode format supports this)
   * Binary `content` is encoded as base64.
-* `files` (list of URLs, optional, not implemented): 
+* `files` (list of URLs, optional): 
   Additional attached files (e.g., manuals).
   * Each string must be a local URL referencing an existing file in the `files/` directory with the right id.
+  * Implemented since the TypeScript rewrite (2026). The previous (Scala) app read such files
+    but **dropped** this field when saving an item.
 * `lastaccessed` (integer, optional, not implemented): Time of last access (last opened in full screen view), in seconds since epoch
 * `lastmodified` (integer, mandatory): Time of last modification, in seconds since epoch.
   Does not include automatic modifications such as, e.g., setting `lastaccessed`.

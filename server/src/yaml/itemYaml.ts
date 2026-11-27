@@ -96,7 +96,10 @@ export function serializeItem(item: Item): string {
   if (item.previousLocation !== undefined) values.prevlocation = BigInt(item.previousLocation);
   const optional = (["description", "photos", "codes", "location", "prevlocation"] as const).filter(f => f in values);
   const order = KEY_ORDER[optional.join(",")];
-  return SnakeEmitter.emitMapping(order.map(k => [k, values[k as Field]!]));
+  const entries: [string, YamlValue][] = order.map(k => [k, values[k as Field]!]);
+  // The old server never wrote `files` (it dropped the field), so there is no order to match. We put it last.
+  if (item.files.length > 0) entries.push(["files", item.files]);
+  return SnakeEmitter.emitMapping(entries);
 }
 
 /** Parses a YAML 1.1 integer like SnakeYAML does (decimal, octal, hex, binary, sexagesimal). */
@@ -200,11 +203,6 @@ export function parseItem(text: string): Item {
     }
     fields.set(key, pair.value);
   }
-  if (fields.has("files")) {
-    // Part of the spec but never implemented by the old server either (it would ignore the field
-    // while reading and drop it when writing). We refuse such files to avoid silently dropping data.
-    throw new ItemFormatError("Field files is not supported");
-  }
   for (const f of ["id", "name", "lastmodified"]) {
     if (!fields.has(f)) throw new ItemFormatError(`Invalid item file: field ${f} missing`);
   }
@@ -214,6 +212,7 @@ export function parseItem(text: string): Item {
     description: fields.has("description") ? scalarString(fields.get("description"), "description") : "",
     photos: stringList(fields.get("photos"), "photos"),
     codes: stringList(fields.get("codes"), "codes"),
+    files: stringList(fields.get("files"), "files"),
     lastModified: Number(scalarLong(fields.get("lastmodified"), "lastmodified")),
   };
   if (fields.has("location") && !isNullish(fields.get("location"))) {

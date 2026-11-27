@@ -39,7 +39,7 @@ export async function apiCall<T>(page: Page, method: string, path: string, body?
 }
 
 export async function createItem(page: Page, item: Record<string, unknown>): Promise<{ item: { id: string; name: string }; version: string }> {
-  return apiCall(page, "POST", "items", { item: { description: "", photos: [], codes: [], ...item } });
+  return apiCall(page, "POST", "items", { item: { description: "", photos: [], codes: [], files: [], ...item } });
 }
 
 export async function expectSnackbar(page: Page, text: string | RegExp) {

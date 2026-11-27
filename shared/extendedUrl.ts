@@ -25,6 +25,22 @@ export function localFileUrl(id: string, file: string): string {
   return `localstuff:${id}/${file}`;
 }
 
+/** Display name of an attachment/photo URL: the file name (local or `data:` URL with a `name` parameter). */
+export function fileDisplayName(url: string): string {
+  const parsed = parseExtendedUrl(url);
+  if (parsed.kind === "file") return parsed.file;
+  const m = /^data:[^,]*;name=([^;,]*)[;,]/.exec(url);
+  if (m) {
+    try {
+      return decodeURIComponent(m[1]);
+    } catch {
+      return m[1];
+    }
+  }
+  if (url.startsWith("data:")) return "(new file)";
+  return url.slice(url.lastIndexOf("/") + 1) || url;
+}
+
 export function localItemUrl(id: string): string {
   return `localstuff:${id}`;
 }

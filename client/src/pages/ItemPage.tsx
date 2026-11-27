@@ -18,6 +18,7 @@ import { descriptionToSafeHtml } from "../urls.ts";
 import { ItemEditor } from "../components/ItemEditor.tsx";
 import { PhotoStrip } from "../components/Photos.tsx";
 import { CodesView } from "../components/Codes.tsx";
+import { AttachmentsView } from "../components/Attachments.tsx";
 import { LocationPath } from "../components/LocationPath.tsx";
 import { LocationPicker } from "../components/LocationPicker.tsx";
 import { ItemList } from "../components/ItemList.tsx";
@@ -149,6 +150,7 @@ function ItemView({ data, onEdit }: { data: ItemResponse; onEdit: () => void }) 
       )}
 
       <Box sx={{ mt: 2 }}><CodesView codes={item.codes} /></Box>
+      {item.files.length > 0 && <Box sx={{ mt: 2 }}><AttachmentsView files={item.files} /></Box>}
 
       <Contents id={item.id} count={data.contentsCount} isTrash={isTrash} />
 

@@ -5,7 +5,7 @@ A personal inventory web app: items with photos, descriptions, QR/barcodes, and 
 
 Features:
 * Search (words, `code:...`, `location:<id>`), scanning QR/barcodes with the camera (with flashlight)
-* Items with name, photos (camera or upload), rich-text description, codes (scanned or typed in), location
+* Items with name, photos (camera or upload), attachments (e.g. PDF manuals), rich-text description, codes (scanned or typed in), location
 * Location paths (Basement › Shelf A › Box 3), list of what is inside an item
 * "Pack mode": scan item after item to put them into a box
 * Trash (deleted items can be restored until the trash is emptied)

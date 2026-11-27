@@ -368,3 +368,48 @@ describe("review fixes", () => {
     expect(restored.item.location).toBeUndefined();
   });
 });
+
+describe("attachments", () => {
+  const c = new Client("attach@example.com");
+  beforeAll(() => c.login());
+  const PDF = `data:application/pdf;name=${encodeURIComponent("Bedienungsanleitung Bohrer (2019).pdf")};base64,${Buffer.from("%PDF-1.4 test").toString("base64")}`;
+
+  test("upload, original name kept (sanitized), stored in files:, served for viewing", async () => {
+    const { item } = await c.create({ name: "Drill", files: [PDF] });
+    expect(item.files).toEqual([`localstuff:${item.id}/Bedienungsanleitung_Bohrer_2019_.pdf`]);
+    const yaml = await readFile(join(c.userDir(), "items", `${item.id}.yaml`), "utf-8");
+    expect(yaml).toMatch(/\nfiles:\n- localstuff:\d+\/Bedienungsanleitung_Bohrer_2019_\.pdf\n$/);
+    expect(parseItem(yaml)).toEqual(item);
+    const bytes = await readFile(join(c.userDir(), "files", item.id, "Bedienungsanleitung_Bohrer_2019_.pdf"), "utf-8");
+    expect(bytes).toBe("%PDF-1.4 test");
+    const res = await c.request("GET", `/files/${encodeURIComponent(c.user)}/${item.id}/Bedienungsanleitung_Bohrer_2019_.pdf`);
+    expect(res.headers["content-type"]).toBe("application/pdf");
+    expect(res.headers["content-disposition"]).toMatch(/^inline/);
+  });
+
+  test("same name twice gets a suffix; existing attachments are kept on update", async () => {
+    const { item, version } = await c.create({ name: "Drill 2", files: [PDF] });
+    const updated = await c.api<VersionedItem>("PUT", `items/${item.id}`, { item: { ...item, files: [...item.files, PDF] }, baseVersion: version });
+    expect(updated.item.files).toEqual([
+      `localstuff:${item.id}/Bedienungsanleitung_Bohrer_2019_.pdf`,
+      `localstuff:${item.id}/Bedienungsanleitung_Bohrer_2019_-2.pdf`,
+    ]);
+  });
+
+  test("scriptable files are only offered for download; foreign/missing files rejected", async () => {
+    const svg = `data:image/svg+xml;name=evil.svg;base64,${Buffer.from("<svg onload='alert(1)'/>").toString("base64")}`;
+    const { item } = await c.create({ name: "Svg", files: [svg] });
+    const res = await c.request("GET", `/files/${encodeURIComponent(c.user)}/${item.id}/evil.svg`);
+    expect(res.headers["content-disposition"]).toMatch(/^attachment/);
+    await c.api("POST", "items", { item: { name: "x", files: ["https://example.com/a.pdf"] } }, 400);
+    const other = (await c.create({ name: "Other" })).item;
+    await c.api("PUT", `items/${other.id}`, { item: { ...other, files: [item.files[0]] }, baseVersion: null }, 400);
+    await c.api("PUT", `items/${other.id}`, { item: { ...other, files: [`localstuff:${other.id}/nothere.pdf`] }, baseVersion: null }, 400);
+  });
+
+  test("names without usable characters get a generated name", async () => {
+    const odd = `data:application/pdf;name=${encodeURIComponent("日本.pdf")};base64,${Buffer.from("x").toString("base64")}`;
+    const { item } = await c.create({ name: "Odd", files: [odd] });
+    expect(item.files[0]).toMatch(new RegExp(`^localstuff:${item.id}/_\\.pdf$|^localstuff:${item.id}/file-\\d{8}_\\d{6}\\.pdf$`));
+  });
+});

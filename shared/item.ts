@@ -17,6 +17,8 @@ export interface Item {
   photos: string[];
   /** QR/barcodes as `FORMAT:content` strings (`UNKNOWN:content` if the format is unknown). */
   codes: string[];
+  /** Attached files (e.g., manuals): local URLs `localstuff:<id>/<file>`. */
+  files: string[];
   /** Seconds since epoch */
   lastModified: number;
   location?: ItemId;
@@ -50,7 +52,7 @@ export function withLocation(item: Item, location: ItemId | undefined): Item {
 }
 
 export function emptyItem(): Item {
-  return { id: "", name: "", description: "", photos: [], codes: [], lastModified: 0 };
+  return { id: "", name: "", description: "", photos: [], codes: [], files: [], lastModified: 0 };
 }
 
 /** Structural equality of the persistent fields. */
@@ -58,13 +60,13 @@ export function itemsEqual(a: Item, b: Item): boolean {
   return a.id === b.id && a.name === b.name && a.description === b.description
     && a.lastModified === b.lastModified && a.location === b.location
     && a.previousLocation === b.previousLocation
-    && arraysEqual(a.photos, b.photos) && arraysEqual(a.codes, b.codes);
+    && arraysEqual(a.photos, b.photos) && arraysEqual(a.codes, b.codes) && arraysEqual(a.files, b.files);
 }
 
 /** Equality of the user-editable content (ignores id and lastModified). */
 export function contentEqual(a: Item, b: Item): boolean {
   return a.name === b.name && a.description === b.description && a.location === b.location
-    && arraysEqual(a.photos, b.photos) && arraysEqual(a.codes, b.codes);
+    && arraysEqual(a.photos, b.photos) && arraysEqual(a.codes, b.codes) && arraysEqual(a.files, b.files);
 }
 
 function arraysEqual(a: string[], b: string[]): boolean {

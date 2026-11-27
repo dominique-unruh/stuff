@@ -37,6 +37,34 @@ test("create an item with photo upload, typed code, description; then find and v
   await expect(T(page, "item-name")).toHaveText("Roller skates");
 });
 
+test("one upload button: images become photos, other files attachments", async ({ page }) => {
+  await login(page);
+  const { item } = await createItem(page, { name: "Drill" });
+  await page.goto(`${CONTEXT}/#item/${item.id}`);
+  await T(page, "edit").click();
+  await T(page, "item-editor").getByTestId("photo-upload").setInputFiles([
+    { name: "drill.png", mimeType: "image/png", buffer: PNG_BYTES },
+    { name: "Manual (EN).pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4 manual") },
+  ]);
+  await expect(T(page, "item-editor").getByTestId("photo-strip").locator("img")).toHaveCount(1);
+  await expect(T(page, "attachment-chip")).toHaveText("Manual (EN).pdf");
+  await T(page, "save").click();
+  await expectSnackbar(page, "Saved");
+  await expect(T(page, "item-view").getByTestId("photo-strip").locator("img")).toHaveCount(1);
+  const link = T(page, "attachment");
+  await expect(link).toHaveText("Manual_EN_.pdf");
+  const href = await link.getAttribute("href");
+  expect(href).toMatch(new RegExp(`^${CONTEXT}/files/.*/${item.id}/Manual_EN_\\.pdf$`));
+  const res = await page.request.get(href!);
+  expect(await res.text()).toBe("%PDF-1.4 manual");
+  // Removing an attachment
+  await T(page, "edit").click();
+  await T(page, "attachment-chip").locator(".MuiChip-deleteIcon").click();
+  await T(page, "save").click();
+  await expectSnackbar(page, "Saved");
+  await expect(T(page, "attachment")).toHaveCount(0);
+});
+
 test("edit, conflict detection, overwrite", async ({ page }) => {
   await login(page);
   const { item } = await createItem(page, { name: "Lamp" });

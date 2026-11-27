@@ -8,14 +8,20 @@ import ChevronRightIcon from "@mui/icons-material/ChevronRight";
 import StarIcon from "@mui/icons-material/Star";
 import { PhotoStrip } from "./Photos.tsx";
 import { CameraDialog } from "./CameraDialog.tsx";
-import { imageFileToDataUrl } from "../images.ts";
+import { imageFileToDataUrl, isPhotoFile, attachmentToDataUrl } from "../images.ts";
 import { useNotify } from "../queries.ts";
 
 const overlayButton = { bgcolor: "rgba(255,255,255,.85)", "&:hover": { bgcolor: "white" }, p: 0.5 };
 
-export function PhotosEditor({ photos, onChange, initiallyOpenCamera = false, onPendingChange }: {
+/**
+ * Photos, plus the "Upload" button which takes photos and any other files: images become photos,
+ * everything else becomes an attachment (`onAttach`).
+ */
+export function PhotosEditor({ photos, onChange, onAttach, initiallyOpenCamera = false, onPendingChange }: {
   photos: string[];
   onChange: (update: (photos: string[]) => string[]) => void;
+  /** Receives a data URL (with `name` parameter) for each uploaded non-image file */
+  onAttach: (dataUrl: string) => void;
   initiallyOpenCamera?: boolean;
   /** Reports how many uploaded photos are still being processed (saving must wait for them) */
   onPendingChange?: (n: number) => void;
@@ -47,8 +53,12 @@ export function PhotosEditor({ photos, onChange, initiallyOpenCamera = false, on
     setPending(list.length);
     for (const file of list) {
       try {
-        const url = await imageFileToDataUrl(file);
-        onChange(ps => [...ps, url]);
+        if (isPhotoFile(file)) {
+          const url = await imageFileToDataUrl(file);
+          onChange(ps => [...ps, url]);
+        } else {
+          onAttach(await attachmentToDataUrl(file));
+        }
       } catch (e) {
         notify.error(`Could not read ${file.name}`, e);
       } finally {
@@ -77,8 +87,10 @@ export function PhotosEditor({ photos, onChange, initiallyOpenCamera = false, on
       )} />
       <Stack direction="row" spacing={1} sx={{ mt: 1 }}>
         <Button startIcon={<PhotoCameraIcon />} onClick={() => setCameraOpen(true)} variant="outlined" size="small">Add photo</Button>
-        <Button startIcon={<UploadIcon />} onClick={() => fileInput.current?.click()} variant="outlined" size="small">Upload</Button>
-        <input ref={fileInput} type="file" accept="image/*" multiple hidden data-testid="photo-upload" onChange={e => void upload(e.target.files)} />
+        <Tooltip title="Photos, or other files such as PDF manuals (attached to the item)">
+          <Button startIcon={<UploadIcon />} onClick={() => fileInput.current?.click()} variant="outlined" size="small">Upload</Button>
+        </Tooltip>
+        <input ref={fileInput} type="file" multiple hidden data-testid="photo-upload" onChange={e => void upload(e.target.files)} />
       </Stack>
       <CameraDialog open={cameraOpen} onClose={() => setCameraOpen(false)}
         onPhoto={url => onChange(ps => [...ps, url])}

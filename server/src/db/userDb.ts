@@ -24,7 +24,7 @@ import type { PathEntry, SearchResponse, SearchResult, VersionedItem, ItemRespon
 import { parseItem, serializeItem, sanitizeString } from "../yaml/itemYaml.ts";
 import { UserPaths } from "../paths.ts";
 import { writeFileDurable, mkdirDurable, exists, fsyncDir, cleanupTempFiles, Mutex } from "./fsutil.ts";
-import { parseDataUrl, extensionForMediaType } from "./dataUrl.ts";
+import { parseDataUrl, extensionForMediaType, sanitizeFileName } from "./dataUrl.ts";
 import { parseQuery, matches, htmlToText } from "../search.ts";
 
 export class HttpError extends Error {
@@ -292,6 +292,7 @@ export class UserDb {
       description: str(i.description ?? "", "description"),
       photos: list(i.photos ?? [], "photos"),
       codes: list(i.codes ?? [], "codes"),
+      files: list(i.files ?? [], "files"),
       lastModified: now(),
     };
     const location = optId(i.location, "location");
@@ -314,6 +315,13 @@ export class UserDb {
         throw new HttpError(400, `Invalid photo URL ${photo}`);
       }
     }
+    for (const file of item.files) {
+      if (file.startsWith("data:")) continue;
+      const parsed = parseExtendedUrl(file);
+      // The format only allows local files of the item itself as attachments
+      if (parsed.kind !== "file" || parsed.id !== id) throw new HttpError(400, `Invalid attachment ${file}`);
+    }
+    if (new Set(item.files).size !== item.files.length) item.files = [...new Set(item.files)];
     return item;
   }
 
@@ -339,47 +347,68 @@ export class UserDb {
     }
   }
 
-  /** Stores `data:` URL photos as files. Must be called with the mutex held, after validation. */
-  private async storePhotos(item: Item): Promise<Item> {
-    if (!item.photos.some(p => p.startsWith("data:"))) {
-      await this.checkLocalPhotosExist(item);
-      return item;
+  /** Writes uploaded data under a new, unused file name in `files/<id>/`. Returns the local URL. */
+  private async storeUpload(id: ItemId, data: Buffer, makeName: (attempt: number) => string): Promise<string> {
+    await mkdirDurable(this.paths.filesDir(id));
+    for (let attempt = 0; ; attempt++) {
+      const filename = makeName(attempt);
+      try {
+        await writeFileDurable(this.paths.file(id, filename), data, true);
+        return localFileUrl(id, filename);
+      } catch (e) {
+        if ((e as NodeJS.ErrnoException).code !== "EEXIST" || attempt > 1000) throw e;
+      }
     }
+  }
+
+  /**
+   * Stores `data:` URL photos and attachments as files (photos get generated names, attachments keep
+   * their sanitized original names). Must be called with the mutex held, after validation.
+   */
+  private async storeUploads(item: Item): Promise<Item> {
+    const decode = (url: string, what: string) => {
+      try {
+        return parseDataUrl(url);
+      } catch {
+        throw new HttpError(400, `Invalid ${what} data`);
+      }
+    };
     const photos: string[] = [];
     for (const photo of item.photos) {
       if (!photo.startsWith("data:")) {
         photos.push(photo);
         continue;
       }
-      let data;
-      try {
-        data = parseDataUrl(photo);
-      } catch {
-        throw new HttpError(400, "Invalid photo data");
-      }
-      await mkdirDurable(this.paths.filesDir(item.id));
+      const data = decode(photo, "photo");
       const ext = extensionForMediaType(data.mediaType);
-      for (;;) {
-        const filename = `photo-${formatTimestamp(new Date())}_${++this.photoCounter}${ext}`;
-        try {
-          await writeFileDurable(this.paths.file(item.id, filename), data.data, true);
-          photos.push(localFileUrl(item.id, filename));
-          break;
-        } catch (e) {
-          if ((e as NodeJS.ErrnoException).code !== "EEXIST") throw e;
-        }
-      }
+      photos.push(await this.storeUpload(item.id, data.data,
+        () => `photo-${formatTimestamp(new Date())}_${++this.photoCounter}${ext}`));
     }
-    const result = { ...item, photos };
-    await this.checkLocalPhotosExist(result);
+    const files: string[] = [];
+    for (const file of item.files) {
+      if (!file.startsWith("data:")) {
+        files.push(file);
+        continue;
+      }
+      const data = decode(file, "file");
+      let name = data.name !== undefined ? sanitizeFileName(data.name) : undefined;
+      if (name !== undefined && !name.includes(".")) name += extensionForMediaType(data.mediaType);
+      const fallback = `file-${formatTimestamp(new Date())}${extensionForMediaType(data.mediaType)}`;
+      const base = name ?? fallback;
+      const dot = base.lastIndexOf(".");
+      const [stem, ext] = dot > 0 ? [base.slice(0, dot), base.slice(dot)] : [base, ""];
+      files.push(await this.storeUpload(item.id, data.data, attempt => attempt === 0 ? base : `${stem}-${attempt + 1}${ext}`));
+    }
+    const result = { ...item, photos, files };
+    await this.checkLocalFilesExist(result);
     return result;
   }
 
-  private async checkLocalPhotosExist(item: Item): Promise<void> {
-    for (const photo of item.photos) {
-      const parsed = parseExtendedUrl(photo);
+  private async checkLocalFilesExist(item: Item): Promise<void> {
+    for (const url of [...item.photos, ...item.files]) {
+      const parsed = parseExtendedUrl(url);
       if (parsed.kind === "file" && !(await exists(this.paths.file(parsed.id, parsed.file)))) {
-        throw new HttpError(400, `Photo file ${parsed.file} does not exist`);
+        throw new HttpError(400, `File ${parsed.file} does not exist (remove it from the item to save)`);
       }
     }
   }
@@ -394,6 +423,7 @@ export class UserDb {
         description: "Deleted items are moved here. They can be restored until the trash is emptied.",
         photos: [],
         codes: [],
+        files: [],
         lastModified: now(),
       }, true);
     } catch (e) {
@@ -409,11 +439,11 @@ export class UserDb {
         id = String(randomInt(2, 2 ** 31 - 1));
       } while (await exists(this.paths.item(id)));
       let item = this.normalizeIncoming(input, id);
-      if (item.photos.some(p => parseExtendedUrl(p).kind === "file")) {
-        throw new HttpError(400, "A new item cannot reference existing photo files");
+      if ([...item.photos, ...item.files].some(p => parseExtendedUrl(p).kind === "file")) {
+        throw new HttpError(400, "A new item cannot reference existing files");
       }
       await this.checkLocation(id, item.location);
-      item = await this.storePhotos(item);
+      item = await this.storeUploads(item);
       const result = await this.writeItem(item, true);
       if (item.location !== undefined) this.touch(item.location);
       return result;
@@ -432,7 +462,7 @@ export class UserDb {
       let item = this.normalizeIncoming(input, id);
       if (id === TRASH_ID && item.location !== undefined) throw new HttpError(400, "The Trash cannot be put anywhere");
       if (item.location !== current.item.location) await this.checkLocation(id, item.location);
-      item = await this.storePhotos(item);
+      item = await this.storeUploads(item);
       const result = await this.writeItem(item, false);
       if (item.location !== undefined && item.location !== current.item.location) this.touch(item.location);
       return result;

@@ -1,7 +1,8 @@
 import { useState } from "react";
 import {
-  Alert, Box, Button, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle, Paper, Stack, Typography,
+  Alert, Box, Button, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle, IconButton, Paper, Stack, Tooltip, Typography,
 } from "@mui/material";
+import { RemoveLocationIcon } from "../components/RemoveLocationIcon.tsx";
 import EditIcon from "@mui/icons-material/Edit";
 import MoveToInboxIcon from "@mui/icons-material/MoveToInbox";
 import DeleteIcon from "@mui/icons-material/Delete";
@@ -137,10 +138,14 @@ function ItemView({ data, onEdit }: { data: ItemResponse; onEdit: () => void }) 
       {!isTrash && (
         <Box sx={{ display: "flex", alignItems: "center", gap: 1, flexWrap: "wrap", mt: 1 }} data-testid="location">
           <Typography sx={{ fontWeight: "bold" }}>Location:</Typography>
-          {path.length > 0 ? <LocationPath path={path} onSelect={open} /> : <Typography color="text.secondary">none</Typography>}
           {item.location !== undefined && item.location !== config.trashId && (
-            <Button size="small" disabled={busy} onClick={() => setLocation(null)} data-testid="remove-location">Remove</Button>
+            <Tooltip title="Remove location">
+              <IconButton size="small" disabled={busy} onClick={() => setLocation(null)} aria-label="remove location" data-testid="remove-location">
+                <RemoveLocationIcon />
+              </IconButton>
+            </Tooltip>
           )}
+          {path.length > 0 ? <LocationPath path={path} onSelect={open} /> : <Typography color="text.secondary">none</Typography>}
         </Box>
       )}
 

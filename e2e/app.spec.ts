@@ -157,7 +157,7 @@ test("locations: put, path, contents, remove", async ({ page }) => {
   await dialog.getByTestId("search-input").fill("box");
   await dialog.getByTestId("item-card").filter({ hasText: "Box 3" }).click();
   await expectSnackbar(page, "Updated location");
-  await expect(T(page, "location-path")).toHaveText("Basement›Box 3");
+  await expect(T(page, "location-path")).toHaveText("Box 3‹Basement");
   await T(page, "location-path").getByText("Box 3").click();
   await expect(T(page, "item-name")).toHaveText("Box 3");
   await expect(T(page, "contents")).toContainText("Inside (1)");
@@ -165,7 +165,7 @@ test("locations: put, path, contents, remove", async ({ page }) => {
   // Search results show where things are
   await page.getByRole("link", { name: "search" }).click();
   await T(page, "search-input").fill("hammer");
-  await expect(T(page, "item-card").filter({ hasText: "Hammer" })).toContainText("in Basement › Box 3");
+  await expect(T(page, "item-card").filter({ hasText: "Hammer" })).toContainText("in Box 3 ‹ Basement");
 });
 
 test("long location paths are collapsed", async ({ page }) => {
@@ -177,13 +177,13 @@ test("long location paths are collapsed", async ({ page }) => {
   const { item } = await createItem(page, { name: "Key", location });
   await page.goto(`${CONTEXT}/#item/${item.id}`);
   // The collapsed part is an "…" icon button that expands the full path
-  await expect(T(page, "location-path")).toHaveText("›Shelf›Box›Bag");
+  await expect(T(page, "location-path")).toHaveText("Bag‹Box‹Shelf‹");
   await T(page, "location-path").screenshot({ path: "test-results/shots/collapsed-path.png" });
   await T(page, "location-path").getByRole("button", { name: "Show path" }).click();
-  await expect(T(page, "location-path")).toHaveText("House›Basement›Shelf›Box›Bag");
+  await expect(T(page, "location-path")).toHaveText("Bag‹Box‹Shelf‹Basement‹House");
   await page.getByRole("link", { name: "search" }).click();
   await T(page, "search-input").fill("key");
-  await expect(T(page, "item-card").filter({ hasText: "Key" })).toContainText("in … › Shelf › Box › Bag");
+  await expect(T(page, "item-card").filter({ hasText: "Key" })).toContainText("in Bag ‹ Box ‹ Shelf ‹ …");
 });
 
 test("trash: delete, undo, restore, empty", async ({ page }) => {

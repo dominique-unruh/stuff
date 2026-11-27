@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { Box, Button, Typography } from "@mui/material";
+import { Box, Button, IconButton, Tooltip, Typography } from "@mui/material";
+import { RemoveLocationIcon } from "./RemoveLocationIcon.tsx";
 import MoveToInboxIcon from "@mui/icons-material/MoveToInbox";
 import type { ItemId } from "../../../shared/item.ts";
 import { api } from "../api.ts";
@@ -27,11 +28,17 @@ export function LocationEditor({ itemId, location, previousLocation, onChange }:
   return (
     <Box sx={{ display: "flex", alignItems: "center", gap: 1, flexWrap: "wrap" }} data-testid="location-editor">
       <Typography sx={{ fontWeight: "bold" }}>Location:</Typography>
+      {location !== undefined && (
+        <Tooltip title="Remove location">
+          <IconButton size="small" onClick={() => onChange(undefined)} aria-label="remove location" data-testid="remove-location">
+            <RemoveLocationIcon />
+          </IconButton>
+        </Tooltip>
+      )}
       {location !== undefined
         ? <LocationDisplay id={location} onSelect={id => navigate({ page: "item", id })} />
         : <Typography color="text.secondary">none</Typography>}
       <Button size="small" startIcon={<MoveToInboxIcon />} onClick={() => setPicking(true)} data-testid="put">Put</Button>
-      {location !== undefined && <Button size="small" onClick={() => onChange(undefined)} data-testid="remove-location">Remove</Button>}
       <LocationPicker open={picking} onClose={() => setPicking(false)} showFirst={previousLocation}
         exclude={itemId ? [itemId] : undefined}
         onSelect={id => {

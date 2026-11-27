@@ -1,0 +1,11 @@
+node_modules
+dist
+data
+tmp
+.tmp
+dumps
+test-results
+playwright-report
+.git
+.idea
+.bsp

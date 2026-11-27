@@ -1,37 +1,16 @@
-logs
-project/project
-project/target
-target
-tmp
-.history
+node_modules
 dist
+/data
+/tmp
+/.tmp
+/dumps
+test-results
+playwright-report
+*.tsbuildinfo
 .idea
 *.iml
-/out
-.idea_modules
-.classpath
-.project
-/RUNNING_PID
-.settings
+.bsp
 .DS_Store
-
-# hidden cross project folders
-shared/.js
-shared/.jvm
-
-# temp files
-.~*
 *~
+.~*
 *.orig
-
-# eclipse
-.scala_dependencies
-.buildpath
-.cache
-.target
-bin/
-/.bsp/sbt.json
-/dumps
-
-!shared/.js
-!shared/.jvm

@@ -61,6 +61,14 @@ Any other field is rejected when loading.
 For all fields that are lists of something (e.g., `photos`, `links`), empty lists are disallowed.
 (But the whole field can be omitted if it is optional.)
 
+### Trash
+
+The item with id `1` is the *Trash*. (It is an ordinary item as far as this format is concerned.)
+Deleting an item in the app sets its `location` to `1` (and `prevlocation` to its previous location).
+Items that are directly or indirectly inside the Trash are hidden from searches.
+"Emptying the trash" removes the item files (and `files/id` directories) of all items in the Trash.
+The app creates the Trash item when it is first needed, and never uses id `1` for other items.
+
 ### Extended URLs
 
 An extended URL is either a normal URL (referencing an external resource or a data URL,

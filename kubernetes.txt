@@ -74,7 +74,7 @@ spec:
 ---
 
 Create secret stuff-secrets in namespace personal-unruh with APPLICATION_SECRET = random value,
-at least 32 characters (Play 3 refuses to start otherwise), e.g. `openssl rand -hex 32`.
+at least 32 characters (the server refuses to start otherwise), e.g. `openssl rand -hex 32`.
 Use `kubectl create secret generic` or `kubectl patch`, not `kubectl apply` (apply stores the
 value in plain text in the last-applied-configuration annotation).
 

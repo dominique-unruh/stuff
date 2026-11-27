@@ -1,0 +1,219 @@
+import { test, expect } from "@playwright/test";
+import { login, apiCall, createItem, expectSnackbar, PNG_BYTES, CONTEXT, T } from "./helpers.ts";
+
+test("create an item with photo upload, typed code, description; then find and view it", async ({ page }) => {
+  await login(page);
+  await T(page, "new-item").click();
+  await expect(T(page, "item-editor")).toBeVisible();
+  // The camera dialog opens automatically for new items (like the old app); close it
+  await page.getByRole("button", { name: "Cancel" }).last().click();
+
+  await T(page, "name-input").fill("Roller skates");
+  await T(page, "item-editor").getByTestId("photo-upload").setInputFiles({ name: "skates.png", mimeType: "image/png", buffer: PNG_BYTES });
+  await expect(T(page, "item-editor").getByTestId("photo-strip").locator("img")).toHaveCount(1);
+  await page.getByRole("button", { name: "Type code" }).click();
+  await T(page, "manual-code-input").fill("4029811454938");
+  await T(page, "manual-code-ok").click();
+  await T(page, "description-editor").locator("[contenteditable]").fill("From my favorite grandparent");
+  await T(page, "save").click();
+  await expectSnackbar(page, "Saved");
+
+  await expect(T(page, "item-view")).toBeVisible();
+  await expect(T(page, "item-name")).toHaveText("Roller skates");
+  await expect(T(page, "description")).toHaveText("From my favorite grandparent");
+  await expect(T(page, "code-chip")).toHaveText("UNKNOWN:4029811454938");
+  const img = T(page, "item-view").getByTestId("photo-strip").locator("img");
+  await expect(img).toHaveAttribute("src", new RegExp(`^${CONTEXT}/files/.*/photo-.*\\.png$`));
+  expect(await img.evaluate(e => (e as HTMLImageElement).naturalWidth)).toBe(2);
+  expect(page.url()).toMatch(/#item\/\d+$/);
+
+  // Search finds it (also by code)
+  await page.getByRole("link", { name: "search" }).click();
+  await T(page, "search-input").fill("roll");
+  await expect(T(page, "item-card").filter({ hasText: "Roller skates" })).toBeVisible();
+  await T(page, "search-input").fill("4029811");
+  await expect(T(page, "item-card")).toHaveCount(1);
+  await T(page, "item-card").click();
+  await expect(T(page, "item-name")).toHaveText("Roller skates");
+});
+
+test("edit, conflict detection, overwrite", async ({ page }) => {
+  await login(page);
+  const { item } = await createItem(page, { name: "Lamp" });
+  await page.goto(`${CONTEXT}/#item/${item.id}`);
+  await expect(T(page, "item-name")).toHaveText("Lamp");
+
+  // Simple edit
+  await T(page, "edit").click();
+  await T(page, "name-input").fill("Desk lamp");
+  await T(page, "save").click();
+  await expectSnackbar(page, "Saved");
+  await expect(T(page, "item-name")).toHaveText("Desk lamp");
+
+  // Start editing, meanwhile the item is changed elsewhere
+  await T(page, "edit").click();
+  await T(page, "name-input").fill("My edit");
+  const current = await apiCall<{ item: Record<string, unknown>; version: string }>(page, "GET", `items/${item.id}`);
+  await apiCall(page, "PUT", `items/${item.id}`, { item: { ...current.item, name: "Other device edit" }, baseVersion: current.version });
+  await T(page, "save").click();
+  await expect(page.getByTestId("conflict-fields")).toBeVisible();
+  await expect(page.getByTestId("conflict-fields")).toContainText("Changed elsewhere: name.");
+  await expect(page.getByTestId("conflict-fields")).toContainText("Changed in both places: name.");
+  // Nothing was overwritten so far
+  expect((await apiCall<{ item: { name: string } }>(page, "GET", `items/${item.id}`)).item.name).toBe("Other device edit");
+  await T(page, "conflict-overwrite").click();
+  await expectSnackbar(page, "Saved");
+  await expect(T(page, "item-name")).toHaveText("My edit");
+  expect((await apiCall<{ item: { name: string } }>(page, "GET", `items/${item.id}`)).item.name).toBe("My edit");
+});
+
+test("conflict: my change is applied on top of a move made elsewhere", async ({ page }) => {
+  await login(page);
+  const { item: box } = await createItem(page, { name: "Garage box" });
+  const { item } = await createItem(page, { name: "Saw" });
+  await page.goto(`${CONTEXT}/#item/${item.id}`);
+  await T(page, "edit").click();
+  await T(page, "name-input").fill("Hand saw");
+  // Meanwhile, another device puts the item into the box
+  await apiCall(page, "POST", `items/${item.id}/location`, { location: box.id });
+  await T(page, "save").click();
+  await expect(page.getByTestId("conflict-fields")).toContainText("Changed elsewhere: location.");
+  await expect(page.getByTestId("conflict-fields")).toContainText("Changed by you: name.");
+  await page.getByTestId("conflict-overwrite").click();
+  await expectSnackbar(page, "Saved");
+  await expect(T(page, "item-name")).toHaveText("Hand saw");
+  await expect(T(page, "location-path")).toHaveText("Garage box");
+});
+
+test("failed save keeps the edits and does not claim success", async ({ page }) => {
+  await login(page);
+  const { item } = await createItem(page, { name: "Robust" });
+  await page.goto(`${CONTEXT}/#item/${item.id}`);
+  await T(page, "edit").click();
+  await T(page, "name-input").fill("Robust edited");
+  await page.route("**/api/items/*", route => route.request().method() === "PUT" ? route.abort("failed") : route.continue());
+  await T(page, "save").click();
+  await expectSnackbar(page, /Failed to save/);
+  await expect(page.locator("#notistack-snackbar").filter({ hasText: /^Saved$/ })).toHaveCount(0);
+  await expect(T(page, "name-input")).toHaveValue("Robust edited");
+  await expect(T(page, "unsaved")).toBeVisible();
+  await page.unroute("**/api/items/*");
+  await T(page, "save").click();
+  await expectSnackbar(page, "Saved");
+  await expect(T(page, "item-name")).toHaveText("Robust edited");
+});
+
+test("unsaved edits survive navigating away and back; cancel asks", async ({ page }) => {
+  await login(page);
+  const { item } = await createItem(page, { name: "Chair" });
+  await page.goto(`${CONTEXT}/#item/${item.id}`);
+  await T(page, "edit").click();
+  await T(page, "name-input").fill("Chair (edited)");
+  await page.getByRole("link", { name: "search" }).click();
+  await expect(T(page, "search-input")).toBeVisible();
+  await page.goBack();
+  await expect(T(page, "name-input")).toHaveValue("Chair (edited)");
+  await T(page, "cancel").click();
+  await T(page, "discard").click();
+  await expect(T(page, "item-name")).toHaveText("Chair");
+});
+
+test("locations: put, path, contents, remove", async ({ page }) => {
+  await login(page);
+  const { item: room } = await createItem(page, { name: "Basement" });
+  await createItem(page, { name: "Box 3", location: room.id });
+  const { item: thing } = await createItem(page, { name: "Hammer" });
+  await page.goto(`${CONTEXT}/#item/${thing.id}`);
+  await T(page, "put").click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByTestId("search-input").fill("box");
+  await dialog.getByTestId("item-card").filter({ hasText: "Box 3" }).click();
+  await expectSnackbar(page, "Updated location");
+  await expect(T(page, "location-path")).toHaveText("Basement›Box 3");
+  await T(page, "location-path").getByText("Box 3").click();
+  await expect(T(page, "item-name")).toHaveText("Box 3");
+  await expect(T(page, "contents")).toContainText("Inside (1)");
+  await expect(T(page, "contents").getByTestId("item-card")).toHaveText(/Hammer/);
+  // Search results show where things are
+  await page.getByRole("link", { name: "search" }).click();
+  await T(page, "search-input").fill("hammer");
+  await expect(T(page, "item-card").filter({ hasText: "Hammer" })).toContainText("in Basement › Box 3");
+});
+
+test("trash: delete, undo, restore, empty", async ({ page }) => {
+  await login(page);
+  const { item: shelf } = await createItem(page, { name: "Shelf" });
+  const { item } = await createItem(page, { name: "Old phone", location: shelf.id });
+  await page.goto(`${CONTEXT}/#item/${item.id}`);
+  await T(page, "delete").click();
+  await expectSnackbar(page, "Moved to trash");
+  await expect(T(page, "in-trash")).toBeVisible();
+  // Undo from the snackbar
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expectSnackbar(page, "Undone");
+  await expect(T(page, "in-trash")).toHaveCount(0);
+  await expect(T(page, "location-path")).toHaveText("Shelf");
+  // Delete again, then restore from the trash page
+  await T(page, "delete").click();
+  await expect(T(page, "in-trash")).toBeVisible();
+  await T(page, "trash-button").click();
+  await expect(T(page, "item-name")).toHaveText("🗑 Trash");
+  await T(page, "contents").getByTestId("item-card").filter({ hasText: "Old phone" }).click();
+  await T(page, "restore").click();
+  await expectSnackbar(page, "Restored");
+  await expect(T(page, "location-path")).toHaveText("Shelf");
+  // Not found in normal search when trashed; empty trash deletes permanently
+  await T(page, "delete").click();
+  await expect(T(page, "in-trash")).toBeVisible();
+  await page.getByRole("link", { name: "search" }).click();
+  await T(page, "search-input").fill("old phone");
+  await expect(T(page, "nothing-found")).toBeVisible();
+  await T(page, "trash-button").click();
+  await T(page, "empty-trash").click();
+  await T(page, "confirm-delete").click();
+  await expectSnackbar(page, "Deleted 1 item permanently");
+  await expect(T(page, "contents")).toContainText("The trash is empty");
+});
+
+test("creating an item inside another, backup download", async ({ page }) => {
+  await login(page);
+  const { item: box } = await createItem(page, { name: "Toolbox" });
+  await page.goto(`${CONTEXT}/#item/${box.id}`);
+  await T(page, "new-inside").click();
+  await page.getByRole("button", { name: "Cancel" }).last().click();
+  await T(page, "name-input").fill("Screwdriver");
+  await expect(T(page, "location-editor")).toContainText("Toolbox");
+  await T(page, "save").click();
+  await expectSnackbar(page, "Saved");
+  await expect(T(page, "location-path")).toHaveText("Toolbox");
+
+  await T(page, "account-menu").click();
+  const downloadPromise = page.waitForEvent("download");
+  await T(page, "backup").click();
+  const download = await downloadPromise;
+  expect(download.suggestedFilename()).toMatch(/^stuff-backup-\d{4}-\d{2}-\d{2}\.zip$/);
+});
+
+test("old URL formats and links between items in descriptions", async ({ page }) => {
+  await login(page);
+  const { item: target } = await createItem(page, { name: "Target item" });
+  const { item } = await createItem(page, { name: "Linking item", description: `See <a href="localstuff:${target.id}">the target</a>.` });
+  await page.goto(`${CONTEXT}/#item/${item.id}`);
+  await T(page, "description").getByRole("link", { name: "the target" }).click();
+  await expect(T(page, "item-name")).toHaveText("Target item");
+  // #createcode/<code> (old format) prefills the code
+  await page.goto(`${CONTEXT}/#createcode/EAN_13:4029811454938`);
+  await page.getByRole("button", { name: "Cancel" }).last().click();
+  await expect(T(page, "code-chip")).toHaveText("EAN_13:4029811454938");
+  // Saving an item whose description links to another item keeps the localstuff: link
+  await page.goto(`${CONTEXT}/#item/${item.id}`);
+  await T(page, "edit").click();
+  // Opening the editor does not count as a change (the description HTML is not normalized)
+  await expect(T(page, "description-editor").locator("[contenteditable]")).toContainText("the target");
+  await expect(T(page, "unsaved")).toHaveCount(0);
+  await T(page, "name-input").fill("Linking item 2");
+  await T(page, "save").click();
+  await expectSnackbar(page, "Saved");
+  const saved = await apiCall<{ item: { description: string } }>(page, "GET", `items/${item.id}`);
+  expect(saved.item.description).toBe(`See <a href="localstuff:${target.id}">the target</a>.`);
+});

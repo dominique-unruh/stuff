@@ -282,3 +282,36 @@ test("old URL formats and links between items in descriptions", async ({ page })
   const saved = await apiCall<{ item: { description: string } }>(page, "GET", `items/${item.id}`);
   expect(saved.item.description).toBe(`See <a href="localstuff:${target.id}">the target</a>.`);
 });
+
+test("typical old descriptions survive editing with the new editor", async ({ page }) => {
+  await login(page);
+  const { item: target } = await createItem(page, { name: "Link target" });
+  const cases: { html: string; text: string; selectors: string[] }[] = [
+    { html: "A pair of roller skates from my <i>favorite</i> grandparent.", text: "A pair of roller skates from my favorite grandparent.", selectors: ["em, i"] },
+    { html: `See <a href="https://www.barcodelookup.com/4029811454938">barcodelookup.com</a>.`, text: "See barcodelookup.com.", selectors: [`a[href="https://www.barcodelookup.com/4029811454938"]`] },
+    { html: `<b>Bold</b>, <u>underlined</u>, <s>struck</s>`, text: "Bold, underlined, struck", selectors: ["strong, b", "u", "s"] },
+    { html: "<div>Line one</div><div>Line two<br>Line three</div>", text: "Line oneLine twoLine three", selectors: ["br"] },
+    { html: "<ul><li>First</li><li>Second</li></ul><ol><li>One</li></ol>", text: "FirstSecondOne", selectors: ["ul li", "ol li"] },
+    { html: `Inside <a href="localstuff:${target.id}">the target</a>`, text: "Inside the target", selectors: [`a[href="localstuff:${target.id}"]`] },
+  ];
+  for (const c of cases) {
+    const { item } = await createItem(page, { name: "Old description", description: c.html });
+    await page.goto(`${CONTEXT}/#item/${item.id}`);
+    await T(page, "edit").click();
+    // A real edit: append a word at the end
+    const editor = T(page, "description-editor").locator("[contenteditable]");
+    await editor.click();
+    await page.keyboard.press("Control+End");
+    await page.keyboard.type(" XYZ");
+    await T(page, "save").click();
+    await expectSnackbar(page, "Saved");
+    const saved = (await apiCall<{ item: { description: string } }>(page, "GET", `items/${item.id}`)).item.description;
+    const check = await page.evaluate(({ html, selectors }) => {
+      const t = document.createElement("template");
+      t.innerHTML = html;
+      return { text: t.content.textContent, found: selectors.map(s => t.content.querySelector(s) !== null) };
+    }, { html: saved, selectors: c.selectors });
+    expect(check.text, saved).toBe(`${c.text} XYZ`);
+    expect(check.found, saved).toEqual(c.selectors.map(() => true));
+  }
+});

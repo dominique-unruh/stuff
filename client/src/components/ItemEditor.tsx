@@ -15,7 +15,6 @@ import {
   Alert, Box, Button, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle, Paper, Stack, TextField, Typography,
 } from "@mui/material";
 import SaveIcon from "@mui/icons-material/Save";
-import { DefaultEditor } from "react-simple-wysiwyg";
 import { type Item, contentEqual, withLocation } from "../../../shared/item.ts";
 import { parseExtendedUrl } from "../../../shared/extendedUrl.ts";
 import type { ConflictResponse, VersionedItem } from "../../../shared/api.ts";
@@ -26,6 +25,7 @@ import { resolveItemLinks, externalizeItemLinks } from "../urls.ts";
 import { PhotosEditor } from "./PhotosEditor.tsx";
 import { CodesEditor } from "./Codes.tsx";
 import { AttachmentsEditor } from "./Attachments.tsx";
+import { DescriptionEditor } from "./DescriptionEditor.tsx";
 import { LocationEditor } from "./LocationEditor.tsx";
 
 type Field = "name" | "description" | "photos" | "codes" | "files" | "location";
@@ -213,10 +213,7 @@ export function ItemEditor({ initial, baseVersion, latestVersion, refreshError, 
           onChange={location => update(i => withLocation(i, location))} />
       </Box>
       <Box sx={{ mt: 2 }} data-testid="description-editor">
-        <DefaultEditor value={edited.description} onChange={e => {
-          const value = e.target.value;
-          update(i => ({ ...i, description: value }));
-        }} />
+        <DescriptionEditor value={initialDescription} onChange={html => update(i => ({ ...i, description: html }))} />
       </Box>
       <Box sx={{ mt: 2 }}>
         <CodesEditor codes={edited.codes} onChange={f => update(i => ({ ...i, codes: f(i.codes) }))} />

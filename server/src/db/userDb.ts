@@ -220,8 +220,11 @@ export class UserDb {
   async search(query: string, limit: number, showFirst: ItemId | undefined): Promise<SearchResponse> {
     const snapshot = await this.getSnapshot();
     const parsed = parseQuery(query);
+    // The Trash itself is only listed when searched for by name (it has its own button)
+    const showTrash = parsed.terms.some(t => t.kind === "word");
     const results: SearchResult[] = [];
     for (const entry of snapshot.items.values()) {
+      if (entry.item.id === TRASH_ID && !showTrash) continue;
       if (!matches(entry.item, parsed, entry.descriptionText)) continue;
       const { path, inTrash } = this.pathOf(snapshot.items, entry.item);
       if (inTrash && !parsed.explicitLocation) continue;

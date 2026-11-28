@@ -2,8 +2,8 @@
  * Search UI (scanner + text field + results), used on the search page, for choosing a location,
  * and in pack mode. Same query syntax as the old app (see server/src/search.ts).
  */
-import { useEffect, useState, type ReactNode } from "react";
-import { Alert, Box, Button, IconButton, InputAdornment, Stack, TextField, Tooltip, Typography } from "@mui/material";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Alert, Box, Button, Collapse, IconButton, InputAdornment, Stack, TextField, Tooltip, Typography } from "@mui/material";
 import FlashlightOnIcon from "@mui/icons-material/FlashlightOn";
 import FlashlightOffIcon from "@mui/icons-material/FlashlightOff";
 import VideocamIcon from "@mui/icons-material/Videocam";
@@ -54,19 +54,35 @@ export interface SearchPanelProps {
   /** Items to hide from the results (e.g., the item itself when choosing its location) */
   exclude?: ItemId[];
   initialQuery?: string;
+  /** Keep the search field visible when scrolling: distance from the top of the window and background color */
+  sticky?: { top: number; bgcolor: string };
 }
 
-export function SearchPanel({ visible, onSelect, showFirst, actions, renderNoCodeMatch, onScan, autoFocus, exclude, initialQuery = "" }: SearchPanelProps) {
+/** Touch devices (phones, tablets): an on-screen keyboard appears when typing. */
+const isTouchDevice = typeof window !== "undefined" && window.matchMedia?.("(pointer: coarse)").matches === true;
+
+export function SearchPanel({ visible, onSelect, showFirst, actions, renderNoCodeMatch, onScan, autoFocus, exclude, initialQuery = "", sticky }: SearchPanelProps) {
   const [query, setQuery] = useState(initialQuery);
   const [fromCode, setFromCode] = useState<Code | null>(null);
   const [torch, setTorch] = useState(false);
   const [camera, setCamera] = useState(loadCameraPref);
   const [limit, setLimit] = useState(PAGE_SIZE);
+  /**
+   * On touch devices, the scanner is collapsed while typing, so that the search field moves up and the
+   * results are not hidden behind the keyboard. It stays collapsed after leaving the field (re-expanding
+   * would shift the results just when tapping one) until the field is empty again or the camera button is used.
+   */
+  const [collapsed, setCollapsed] = useState(false);
+  const focused = useRef(false);
   const notify = useNotify();
   const deferredQuery = useDebounced(query, 150);
   const search = useSearch(deferredQuery, limit, showFirst);
 
   useEffect(() => setLimit(PAGE_SIZE), [deferredQuery]);
+  useEffect(() => {
+    if (query === "" && !focused.current) setCollapsed(false);
+  }, [query]);
+  const showScanner = camera && !collapsed;
 
   const toggleCamera = () => {
     setCamera(c => {
@@ -91,15 +107,18 @@ export function SearchPanel({ visible, onSelect, showFirst, actions, renderNoCod
 
   return (
     <Box>
-      {camera && (
-        <QrScanner active={visible && camera} onDetect={onDetect} torch={torch}
+      <Collapse in={showScanner} unmountOnExit>
+        <QrScanner active={visible && showScanner} onDetect={onDetect} torch={torch}
           onTorchUnsupported={() => notify.info("The flashlight is not supported on this device")} />
-      )}
+      </Collapse>
       <Stack direction="row" spacing={1} sx={{ justifyContent: "center", my: 1, flexWrap: "wrap" }}>
-        <Tooltip title={camera ? "Turn camera off" : "Turn camera on"}>
-          <IconButton onClick={toggleCamera} aria-label="toggle camera">{camera ? <VideocamOffIcon /> : <VideocamIcon />}</IconButton>
+        <Tooltip title={showScanner ? "Turn camera off" : "Turn camera on"}>
+          <IconButton onClick={() => {
+            if (camera && collapsed) setCollapsed(false);
+            else toggleCamera();
+          }} aria-label="toggle camera" data-testid="toggle-camera">{showScanner ? <VideocamOffIcon /> : <VideocamIcon />}</IconButton>
         </Tooltip>
-        {camera && (
+        {showScanner && (
           <Tooltip title="Flashlight">
             <IconButton onClick={() => setTorch(t => !t)} aria-label="flashlight" color={torch ? "warning" : "default"}>
               {torch ? <FlashlightOffIcon /> : <FlashlightOnIcon />}
@@ -108,19 +127,32 @@ export function SearchPanel({ visible, onSelect, showFirst, actions, renderNoCod
         )}
         {actions}
       </Stack>
+      <Box sx={sticky ? { position: "sticky", top: sticky.top, zIndex: 2, bgcolor: sticky.bgcolor, py: 0.5 } : undefined}>
       <TextField
         fullWidth
         size="small"
-        type="search"
         placeholder="Search..."
-        autoFocus={autoFocus}
+        // Phones do not open the keyboard on autofocus anyway, and it would collapse the scanner
+        autoFocus={autoFocus && !isTouchDevice}
         value={query}
+        onFocus={() => {
+          focused.current = true;
+          if (isTouchDevice) setCollapsed(true);
+        }}
+        onBlur={() => {
+          focused.current = false;
+          if (query === "") setCollapsed(false);
+        }}
+        onKeyDown={e => {
+          // The keyboard's "search" key closes the keyboard, so that all results are visible
+          if (e.key === "Enter") (e.target as HTMLInputElement).blur();
+        }}
         onChange={e => {
           setQuery(e.target.value);
           setFromCode(null);
         }}
         slotProps={{
-          htmlInput: { "data-testid": "search-input", autoCapitalize: "off", autoCorrect: "off" },
+          htmlInput: { "data-testid": "search-input", autoCapitalize: "off", autoCorrect: "off", inputMode: "search", enterKeyHint: "search" },
           input: {
             endAdornment: query ? (
               <InputAdornment position="end">
@@ -130,6 +162,7 @@ export function SearchPanel({ visible, onSelect, showFirst, actions, renderNoCod
           },
         }}
       />
+      </Box>
       <Box sx={{ mt: 1, filter: stale ? "blur(1px)" : undefined, opacity: stale ? 0.6 : 1, transition: "opacity .2s" }}>
         {search.isError && <Alert severity="error">Failed to load results: {errorMessage(search.error)}</Alert>}
         {search.isPending && <Typography color="text.secondary" sx={{ p: 2 }}>Loading...</Typography>}

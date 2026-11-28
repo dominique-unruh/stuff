@@ -4,7 +4,7 @@
  */
 import { useRef, useState } from "react";
 import {
-  Alert, Box, Button, Dialog, DialogContent, DialogTitle, List, ListItem, ListItemText, Paper, Stack, Typography,
+  Alert, Box, Button, Dialog, DialogContent, DialogTitle, Link, List, ListItem, ListItemText, Paper, Stack, Typography,
 } from "@mui/material";
 import UndoIcon from "@mui/icons-material/Undo";
 import AddIcon from "@mui/icons-material/Add";
@@ -84,10 +84,10 @@ export function PackPage({ id }: { id: string }) {
   const name = container.data?.item.name ?? "...";
 
   return (
-    <Paper sx={{ p: { xs: 2, sm: 3 } }} data-testid="pack-page">
-      <Typography variant="h5" component="h1">
+    <Paper sx={{ p: { xs: 1.5, sm: 3 } }} data-testid="pack-page">
+      <Typography variant="h6" component="h1" sx={{ lineHeight: 1.3 }}>
         Packing into{" "}
-        <Box component="a" href={`#item/${id}`} sx={{ fontWeight: "bold" }}>{name}</Box>
+        <Link href={`#item/${id}`} underline="hover" sx={{ fontWeight: "bold" }}>{name}</Link>
       </Typography>
       <Typography color="text.secondary" sx={{ mb: 1 }}>
         Scan the codes of items (or search for them) to put them into “{name}”.
@@ -120,6 +120,7 @@ export function PackPage({ id }: { id: string }) {
       )}
       <SearchPanel
         visible={visible}
+        sticky={{ top: 48, bgcolor: "background.paper" }}
         exclude={[id]}
         onScan={code => void onScan(code)}
         renderNoCodeMatch={() => <Typography sx={{ p: 2 }}>Nothing found</Typography>}

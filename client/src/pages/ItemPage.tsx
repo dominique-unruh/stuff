@@ -1,7 +1,9 @@
 import { useState } from "react";
 import {
-  Alert, Box, Button, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle, IconButton, Paper, Stack, Tooltip, Typography,
+  Alert, Box, Button, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle, IconButton, ListItemIcon, Menu, MenuItem,
+  Paper, Stack, Tooltip, Typography, useMediaQuery, useTheme,
 } from "@mui/material";
+import MoreVertIcon from "@mui/icons-material/MoreVert";
 import { RemoveLocationIcon } from "../components/RemoveLocationIcon.tsx";
 import EditIcon from "@mui/icons-material/Edit";
 import MoveToInboxIcon from "@mui/icons-material/MoveToInbox";
@@ -62,6 +64,8 @@ function ItemView({ data, onEdit }: { data: ItemResponse; onEdit: () => void }) 
   const [picking, setPicking] = useState(false);
   const [confirm, setConfirm] = useState<null | "empty" | "delete">(null);
   const [busy, setBusy] = useState(false);
+  const [menuAnchor, setMenuAnchor] = useState<HTMLElement | null>(null);
+  const phone = useMediaQuery(useTheme().breakpoints.down("sm"));
   const notify = useNotify();
   const afterWrite = useAfterWrite();
   const open = (id: string) => navigate({ page: "item", id });
@@ -96,31 +100,56 @@ function ItemView({ data, onEdit }: { data: ItemResponse; onEdit: () => void }) 
   );
 
   return (
-    <Paper sx={{ p: { xs: 2, sm: 3 } }} data-testid="item-view">
+    <Paper sx={{ p: { xs: 1.5, sm: 3 } }} data-testid="item-view">
       {inTrash && !isTrash && (
-        <Alert severity="warning" sx={{ mb: 2 }} data-testid="in-trash"
-          action={item.location === config.trashId ? (
-            <Stack direction="row" spacing={1}>
-              <Button color="inherit" size="small" startIcon={<RestoreFromTrashIcon />} disabled={busy} data-testid="restore"
+        <Alert severity="warning" sx={{ mb: 2, "& .MuiAlert-message": { width: "100%" } }} data-testid="in-trash">
+          {item.location === config.trashId ? "This item is in the trash." : "This item is inside an item that is in the trash."}
+          {/* Buttons below the text (next to it, the text gets squeezed on phones) */}
+          {item.location === config.trashId && (
+            <Stack direction="row" sx={{ mt: 1, flexWrap: "wrap", gap: 1 }}>
+              <Button color="inherit" size="small" variant="outlined" startIcon={<RestoreFromTrashIcon />} disabled={busy} data-testid="restore"
                 onClick={() => run("Failed to restore", () => api.restore(item.id), () => "Restored")}>Restore</Button>
-              <Button color="inherit" size="small" startIcon={<DeleteForeverIcon />} disabled={busy} onClick={() => setConfirm("delete")}>
+              <Button color="inherit" size="small" variant="outlined" startIcon={<DeleteForeverIcon />} disabled={busy} onClick={() => setConfirm("delete")}>
                 Delete forever
               </Button>
             </Stack>
-          ) : undefined}>
-          {item.location === config.trashId ? "This item is in the trash." : "This item is inside an item that is in the trash."}
+          )}
         </Alert>
       )}
-      <Stack direction="row" spacing={1} sx={{ mb: 1, flexWrap: "wrap", gap: 1 }}>
+      <Stack direction="row" sx={{ mb: 1, flexWrap: "wrap", gap: 1, alignItems: "center" }}>
         <Button variant="contained" startIcon={<EditIcon />} onClick={onEdit} data-testid="edit">Edit</Button>
         {!isTrash && (
           <>
             <Button startIcon={<MoveToInboxIcon />} onClick={() => setPicking(true)} disabled={busy} data-testid="put">Put</Button>
-            <Button startIcon={<InventoryIcon />} onClick={() => navigate({ page: "pack", id: item.id })} data-testid="pack">Pack items into this</Button>
-            {item.location !== config.trashId && (
-              <Button color="error" startIcon={<DeleteIcon />} disabled={busy} data-testid="delete"
-                onClick={() => setLocation(config.trashId)}>Delete</Button>
-            )}
+            {phone
+              ? (
+                <>
+                  <Box sx={{ flexGrow: 1 }} />
+                  <IconButton aria-label="more actions" onClick={e => setMenuAnchor(e.currentTarget)} data-testid="more-actions">
+                    <MoreVertIcon />
+                  </IconButton>
+                  <Menu anchorEl={menuAnchor} open={menuAnchor !== null} onClose={() => setMenuAnchor(null)}>
+                    <MenuItem onClick={() => { setMenuAnchor(null); navigate({ page: "pack", id: item.id }); }} data-testid="pack">
+                      <ListItemIcon><InventoryIcon fontSize="small" /></ListItemIcon>Pack items into this
+                    </MenuItem>
+                    {item.location !== config.trashId && (
+                      <MenuItem disabled={busy} onClick={() => { setMenuAnchor(null); void setLocation(config.trashId); }} data-testid="delete"
+                        sx={{ color: "error.main" }}>
+                        <ListItemIcon><DeleteIcon fontSize="small" color="error" /></ListItemIcon>Delete
+                      </MenuItem>
+                    )}
+                  </Menu>
+                </>
+              )
+              : (
+                <>
+                  <Button startIcon={<InventoryIcon />} onClick={() => navigate({ page: "pack", id: item.id })} data-testid="pack">Pack items into this</Button>
+                  {item.location !== config.trashId && (
+                    <Button color="error" startIcon={<DeleteIcon />} disabled={busy} data-testid="delete"
+                      onClick={() => setLocation(config.trashId)}>Delete</Button>
+                  )}
+                </>
+              )}
           </>
         )}
         {isTrash && (
@@ -129,15 +158,15 @@ function ItemView({ data, onEdit }: { data: ItemResponse; onEdit: () => void }) 
         )}
       </Stack>
 
-      <Typography variant="h3" component="h1" sx={{ fontWeight: "bold", wordBreak: "break-word", fontSize: { xs: "2rem", sm: "3rem" } }} data-testid="item-name">
+      <Typography variant="h3" component="h1" sx={{ fontWeight: "bold", wordBreak: "break-word", fontSize: { xs: "1.6rem", sm: "2.5rem" }, lineHeight: 1.2 }} data-testid="item-name">
         {isTrash ? "🗑 " : ""}{item.name || <i>(no name)</i>}
       </Typography>
 
       <PhotoStrip photos={item.photos} />
 
       {!isTrash && (
-        <Box sx={{ display: "flex", alignItems: "center", gap: 1, flexWrap: "wrap", mt: 1 }} data-testid="location">
-          <Typography sx={{ fontWeight: "bold" }}>Location:</Typography>
+        <Box sx={{ display: "flex", alignItems: "center", gap: 1, mt: 1 }} data-testid="location">
+          <Typography sx={{ fontWeight: "bold", flexShrink: 0 }}>Location:</Typography>
           {item.location !== undefined && item.location !== config.trashId && (
             <Tooltip title="Remove location">
               <IconButton size="small" disabled={busy} onClick={() => setLocation(null)} aria-label="remove location" data-testid="remove-location">

@@ -31,7 +31,7 @@ export async function apiCall<T>(page: Page, method: string, path: string, body?
     const res = await fetch(`${context}/api/${path}`, {
       method,
       headers: { "Content-Type": "application/json", "Csrf-Token": window.STUFF_CONFIG!.csrfToken },
-      body: body === undefined ? undefined : JSON.stringify(body),
+      body: method === "GET" ? undefined : JSON.stringify(body ?? {}),
     });
     if (!res.ok) throw new Error(`${res.status} ${await res.text()}`);
     return res.json();

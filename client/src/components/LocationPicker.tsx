@@ -1,4 +1,4 @@
-import { Dialog, DialogContent, DialogTitle, IconButton } from "@mui/material";
+import { Dialog, DialogContent, DialogTitle, IconButton, useMediaQuery, useTheme } from "@mui/material";
 import CloseIcon from "@mui/icons-material/Close";
 import { SearchPanel } from "./SearchPanel.tsx";
 import type { ItemId } from "../../../shared/item.ts";
@@ -13,8 +13,9 @@ export function LocationPicker({ open, onClose, onSelect, showFirst, exclude, ti
   exclude?: ItemId[];
   title?: string;
 }) {
+  const phone = useMediaQuery(useTheme().breakpoints.down("sm"));
   return (
-    <Dialog open={open} onClose={onClose} fullWidth maxWidth="sm" scroll="paper">
+    <Dialog open={open} onClose={onClose} fullWidth maxWidth="sm" scroll="paper" fullScreen={phone}>
       <DialogTitle sx={{ pr: 6 }}>
         {title}
         <IconButton onClick={onClose} sx={{ position: "absolute", right: 8, top: 8 }} aria-label="close"><CloseIcon /></IconButton>

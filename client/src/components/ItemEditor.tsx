@@ -169,7 +169,7 @@ export function ItemEditor({ initial, baseVersion, latestVersion, refreshError, 
   const changedElsewhere = !isNew && latestVersion !== undefined && baseVersion !== null && latestVersion !== baseVersion;
 
   return (
-    <Paper sx={{ p: { xs: 2, sm: 3 } }} data-testid="item-editor">
+    <Paper sx={{ p: { xs: 1.5, sm: 3 } }} data-testid="item-editor">
       <Stack direction="row" spacing={1} sx={{ mb: 2, alignItems: "center" }}>
         <Button variant="contained" startIcon={<SaveIcon />} onClick={() => void save()} disabled={saving || pendingPhotos > 0} data-testid="save">
           {saving ? "Saving..." : pendingPhotos > 0 ? "Processing photos..." : "Save"}
@@ -194,10 +194,14 @@ export function ItemEditor({ initial, baseVersion, latestVersion, refreshError, 
         fullWidth
         variant="standard"
         placeholder="Name"
+        multiline
         value={edited.name}
         autoFocus={isNew}
-        onChange={e => update(i => ({ ...i, name: e.target.value }))}
-        slotProps={{ htmlInput: { "data-testid": "name-input", style: { fontSize: "2rem", fontWeight: "bold" } } }}
+        // multiline only for wrapping long names; line breaks are not allowed in names
+        onChange={e => update(i => ({ ...i, name: e.target.value.replace(/[\r\n]+/g, " ") }))}
+        onKeyDown={e => { if (e.key === "Enter") e.preventDefault(); }}
+        slotProps={{ htmlInput: { "data-testid": "name-input" } }}
+        sx={{ "& textarea": { fontSize: { xs: "1.6rem", sm: "2.5rem" }, fontWeight: "bold", lineHeight: 1.2 } }}
       />
       <Box sx={{ mt: 2 }}>
         <PhotosEditor photos={edited.photos} initiallyOpenCamera={initiallyOpenCamera} onPendingChange={setPendingPhotos}

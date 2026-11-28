@@ -20,7 +20,7 @@ export function pathText(path: PathEntry[]): string {
 /** Clickable location path, innermost first. Long paths are collapsed ("…" expands them). */
 export function LocationPath({ path, onSelect }: { path: PathEntry[]; onSelect: (id: string) => void }) {
   return (
-    <Breadcrumbs separator="‹" aria-label="location" data-testid="location-path" sx={{ display: "inline-flex" }}
+    <Breadcrumbs separator="‹" aria-label="location" data-testid="location-path" sx={{ minWidth: 0, "& .MuiBreadcrumbs-separator": { mx: 0.5 } }}
       maxItems={MAX_SHOWN} itemsBeforeCollapse={MAX_SHOWN} itemsAfterCollapse={0}>
       {path.map(e => e.missing
         ? <Typography key={e.id} color="error">{entryName(e)}</Typography>

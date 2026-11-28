@@ -26,8 +26,8 @@ export function LocationEditor({ itemId, location, previousLocation, onChange }:
 }) {
   const [picking, setPicking] = useState(false);
   return (
-    <Box sx={{ display: "flex", alignItems: "center", gap: 1, flexWrap: "wrap" }} data-testid="location-editor">
-      <Typography sx={{ fontWeight: "bold" }}>Location:</Typography>
+    <Box sx={{ display: "flex", alignItems: "center", gap: 1 }} data-testid="location-editor">
+      <Typography sx={{ fontWeight: "bold", flexShrink: 0 }}>Location:</Typography>
       {location !== undefined && (
         <Tooltip title="Remove location">
           <IconButton size="small" onClick={() => onChange(undefined)} aria-label="remove location" data-testid="remove-location">
@@ -38,7 +38,7 @@ export function LocationEditor({ itemId, location, previousLocation, onChange }:
       {location !== undefined
         ? <LocationDisplay id={location} onSelect={id => navigate({ page: "item", id })} />
         : <Typography color="text.secondary">none</Typography>}
-      <Button size="small" startIcon={<MoveToInboxIcon />} onClick={() => setPicking(true)} data-testid="put">Put</Button>
+      <Button size="small" startIcon={<MoveToInboxIcon />} onClick={() => setPicking(true)} data-testid="put" sx={{ flexShrink: 0, ml: "auto" }}>Put</Button>
       <LocationPicker open={picking} onClose={() => setPicking(false)} showFirst={previousLocation}
         exclude={itemId ? [itemId] : undefined}
         onSelect={id => {

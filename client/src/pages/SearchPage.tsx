@@ -12,6 +12,7 @@ export function SearchPage() {
       <SearchPanel
         visible={visible}
         autoFocus
+        sticky={{ top: 48, bgcolor: "background.default" }}
         onSelect={id => navigate({ page: "item", id })}
         actions={<Button startIcon={<AddIcon />} onClick={() => navigate({ page: "create", unique: newUnique() })} data-testid="new-item">New</Button>}
         renderNoCodeMatch={code => (

@@ -26,6 +26,7 @@ import { PhotosEditor } from "./PhotosEditor.tsx";
 import { CodesEditor } from "./Codes.tsx";
 import { AttachmentsEditor } from "./Attachments.tsx";
 import { DescriptionEditor } from "./DescriptionEditor.tsx";
+import { Section } from "./Section.tsx";
 import { LocationEditor } from "./LocationEditor.tsx";
 
 type Field = "name" | "description" | "photos" | "codes" | "files" | "location";
@@ -201,28 +202,28 @@ export function ItemEditor({ initial, baseVersion, latestVersion, refreshError, 
         onChange={e => update(i => ({ ...i, name: e.target.value.replace(/[\r\n]+/g, " ") }))}
         onKeyDown={e => { if (e.key === "Enter") e.preventDefault(); }}
         slotProps={{ htmlInput: { "data-testid": "name-input" } }}
-        sx={{ "& textarea": { fontSize: { xs: "1.6rem", sm: "2.5rem" }, fontWeight: "bold", lineHeight: 1.2 } }}
+        sx={{ "& textarea": { fontSize: { xs: "1.6rem", sm: "2.2rem" }, fontWeight: "bold", lineHeight: 1.2 } }}
       />
       <Box sx={{ mt: 2 }}>
         <PhotosEditor photos={edited.photos} initiallyOpenCamera={initiallyOpenCamera} onPendingChange={setPendingPhotos}
           onChange={f => update(i => ({ ...i, photos: f(i.photos) }))}
           onAttach={url => update(i => ({ ...i, files: [...i.files, url] }))} />
       </Box>
-      <Box sx={{ mt: 2 }}>
+      {/* Same sections and order as on the item page */}
+      <Section title="Location">
         <LocationEditor itemId={edited.id || undefined} location={edited.location} previousLocation={edited.previousLocation}
           onChange={location => update(i => withLocation(i, location))} />
-      </Box>
-      <Box sx={{ mt: 2 }} data-testid="description-editor">
+      </Section>
+      <Section title="Description" testId="description-editor">
         <DescriptionEditor value={initialDescription} onChange={html => update(i => ({ ...i, description: html }))} />
-      </Box>
-      <Box sx={{ mt: 2 }}>
-        <CodesEditor codes={edited.codes} onChange={f => update(i => ({ ...i, codes: f(i.codes) }))} />
-      </Box>
-      {/* Same order as on the item page: photos, location, description, codes, attachments */}
+      </Section>
+      <Section title="Codes">
+        <CodesEditor codes={edited.codes} label={false} onChange={f => update(i => ({ ...i, codes: f(i.codes) }))} />
+      </Section>
       {edited.files.length > 0 && (
-        <Box sx={{ mt: 2 }}>
-          <AttachmentsEditor files={edited.files} onChange={f => update(i => ({ ...i, files: f(i.files) }))} />
-        </Box>
+        <Section title="Attachments">
+          <AttachmentsEditor files={edited.files} label={false} onChange={f => update(i => ({ ...i, files: f(i.files) }))} />
+        </Section>
       )}
       </Box>
 

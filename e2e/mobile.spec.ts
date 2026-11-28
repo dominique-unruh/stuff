@@ -39,6 +39,7 @@ test("mobile screenshots", async ({ page }) => {
   await page.screenshot({ path: shot("4-item-in-trash"), fullPage: true });
 
   await page.goto(`${CONTEXT}/#item/${box.id}`);
+  await T(page, "more-actions").click();
   await T(page, "edit").click();
   await page.waitForTimeout(400);
   await page.screenshot({ path: shot("5-edit"), fullPage: true });

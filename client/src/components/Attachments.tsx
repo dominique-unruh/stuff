@@ -9,12 +9,12 @@ function FileIcon({ name }: { name: string }) {
 }
 
 /** Attachments on the item page: links that open (PDFs, images, text) or download the file. */
-export function AttachmentsView({ files }: { files: string[] }) {
+export function AttachmentsView({ files, label = true }: { files: string[]; label?: boolean }) {
   if (files.length === 0) return null;
   return (
     <Box data-testid="attachments">
-      <Typography variant="body2" sx={{ fontWeight: "bold" }}>Attachments:</Typography>
-      <Stack spacing={0.5} sx={{ mt: 0.5 }}>
+      {label && <Typography variant="body2" sx={{ fontWeight: "bold" }}>Attachments:</Typography>}
+      <Stack spacing={0.5} sx={{ mt: label ? 0.5 : 0 }}>
         {files.map(f => {
           const name = fileDisplayName(f);
           return (
@@ -30,11 +30,11 @@ export function AttachmentsView({ files }: { files: string[] }) {
 }
 
 /** Attachments in the editor (added via the "Upload" button of the photos). */
-export function AttachmentsEditor({ files, onChange }: { files: string[]; onChange: (update: (files: string[]) => string[]) => void }) {
+export function AttachmentsEditor({ files, onChange, label = true }: { files: string[]; onChange: (update: (files: string[]) => string[]) => void; label?: boolean }) {
   if (files.length === 0) return null;
   return (
     <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1, alignItems: "center" }} data-testid="attachments-editor">
-      <Typography variant="body2" sx={{ fontWeight: "bold" }}>Attachments:</Typography>
+      {label && <Typography variant="body2" sx={{ fontWeight: "bold" }}>Attachments:</Typography>}
       {files.map(f => {
         const name = fileDisplayName(f);
         return (

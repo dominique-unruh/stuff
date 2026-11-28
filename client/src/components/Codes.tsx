@@ -34,17 +34,17 @@ export function CodeChip({ code, link = false, onDelete }: { code: string; link?
   );
 }
 
-export function CodesView({ codes }: { codes: string[] }) {
+export function CodesView({ codes, label = true }: { codes: string[]; label?: boolean }) {
   if (codes.length === 0) return null;
   return (
     <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1, alignItems: "center" }}>
-      <Typography variant="body2" sx={{ fontWeight: "bold" }}>Codes:</Typography>
+      {label && <Typography variant="body2" sx={{ fontWeight: "bold" }}>Codes:</Typography>}
       {codes.map(c => <CodeChip key={c} code={c} link />)}
     </Box>
   );
 }
 
-export function CodesEditor({ codes, onChange }: { codes: string[]; onChange: (update: (codes: string[]) => string[]) => void }) {
+export function CodesEditor({ codes, onChange, label = true }: { codes: string[]; onChange: (update: (codes: string[]) => string[]) => void; label?: boolean }) {
   const [scanning, setScanning] = useState(false);
   const [typing, setTyping] = useState(false);
   const add = (code: Code) => {
@@ -54,7 +54,7 @@ export function CodesEditor({ codes, onChange }: { codes: string[]; onChange: (u
   return (
     <Box>
       <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1, alignItems: "center" }}>
-        <Typography variant="body2" sx={{ fontWeight: "bold" }}>Codes:</Typography>
+        {label && <Typography variant="body2" sx={{ fontWeight: "bold" }}>Codes:</Typography>}
         {codes.map(c => <CodeChip key={c} code={c} onDelete={() => onChange(cs => cs.filter(x => x !== c))} />)}
         <Button size="small" startIcon={<QrCodeScannerIcon />} onClick={() => setScanning(true)}>Scan code</Button>
         <Button size="small" startIcon={<KeyboardIcon />} onClick={() => setTyping(true)}>Type code</Button>

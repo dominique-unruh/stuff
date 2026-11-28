@@ -23,6 +23,7 @@ import { AttachmentsView } from "../components/Attachments.tsx";
 import { LocationCard } from "../components/LocationPath.tsx";
 import { LocationPicker } from "../components/LocationPicker.tsx";
 import { ItemList } from "../components/ItemList.tsx";
+import { Section } from "../components/Section.tsx";
 
 export function ItemPage({ id }: { id: string }) {
   const query = useItem(id);
@@ -97,6 +98,13 @@ function ItemView({ data, onEdit }: { data: ItemResponse; onEdit: () => void }) 
     () => api.setLocation(item.id, previous),
   );
 
+  const title = (
+    <Typography variant="h3" component="h1" data-testid="item-name"
+      sx={{ flex: 1, minWidth: 0, fontWeight: "bold", wordBreak: "break-word", fontSize: { xs: "1.6rem", sm: "2.5rem" }, lineHeight: 1.2, pt: { xs: 0.5, sm: 0 } }}>
+      {isTrash ? "🗑 " : ""}{item.name || <i>(no name)</i>}
+    </Typography>
+  );
+
   return (
     <Paper sx={{ p: { xs: 1.5, sm: 3 } }} data-testid="item-view">
       {inTrash && !isTrash && (
@@ -114,68 +122,79 @@ function ItemView({ data, onEdit }: { data: ItemResponse; onEdit: () => void }) 
           )}
         </Alert>
       )}
-      <Stack direction="row" sx={{ mb: 1, flexWrap: "wrap", gap: 1, alignItems: "center" }}>
-        <Button variant="contained" startIcon={<EditIcon />} onClick={onEdit} data-testid="edit">Edit</Button>
-        {!isTrash && (
-          <>
-            {phone
-              ? (
-                <>
-                  <Box sx={{ flexGrow: 1 }} />
-                  <IconButton aria-label="more actions" onClick={e => setMenuAnchor(e.currentTarget)} data-testid="more-actions">
-                    <MoreVertIcon />
-                  </IconButton>
-                  <Menu anchorEl={menuAnchor} open={menuAnchor !== null} onClose={() => setMenuAnchor(null)}>
-                    <MenuItem onClick={() => { setMenuAnchor(null); navigate({ page: "pack", id: item.id }); }} data-testid="pack">
-                      <ListItemIcon><InventoryIcon fontSize="small" /></ListItemIcon>Pack items into this
-                    </MenuItem>
-                    {item.location !== config.trashId && (
-                      <MenuItem disabled={busy} onClick={() => { setMenuAnchor(null); void setLocation(config.trashId); }} data-testid="delete"
-                        sx={{ color: "error.main" }}>
-                        <ListItemIcon><DeleteIcon fontSize="small" color="error" /></ListItemIcon>Delete
-                      </MenuItem>
-                    )}
-                  </Menu>
-                </>
-              )
-              : (
-                <>
-                  <Button startIcon={<InventoryIcon />} onClick={() => navigate({ page: "pack", id: item.id })} data-testid="pack">Pack items into this</Button>
-                  {item.location !== config.trashId && (
-                    <Button color="error" startIcon={<DeleteIcon />} disabled={busy} data-testid="delete"
-                      onClick={() => setLocation(config.trashId)}>Delete</Button>
-                  )}
-                </>
-              )}
-          </>
-        )}
-        {isTrash && (
-          <Button color="error" variant="outlined" startIcon={<DeleteForeverIcon />} disabled={busy || data.contentsCount === 0}
-            onClick={() => setConfirm("empty")} data-testid="empty-trash">Empty trash</Button>
-        )}
-      </Stack>
-
-      <Typography variant="h3" component="h1" sx={{ fontWeight: "bold", wordBreak: "break-word", fontSize: { xs: "1.6rem", sm: "2.5rem" }, lineHeight: 1.2 }} data-testid="item-name">
-        {isTrash ? "🗑 " : ""}{item.name || <i>(no name)</i>}
-      </Typography>
+      {phone ? (
+        // Phone: title with the "more" menu (Edit, Pack, Delete / Empty trash) on the same line
+        <Stack direction="row" sx={{ alignItems: "flex-start", gap: 0.5 }}>
+          {title}
+          <IconButton aria-label="more actions" onClick={e => setMenuAnchor(e.currentTarget)} data-testid="more-actions"
+            sx={{ flexShrink: 0, mr: -1 }}>
+            <MoreVertIcon />
+          </IconButton>
+          <Menu anchorEl={menuAnchor} open={menuAnchor !== null} onClose={() => setMenuAnchor(null)}>
+            <MenuItem onClick={() => { setMenuAnchor(null); onEdit(); }} data-testid="edit">
+              <ListItemIcon><EditIcon fontSize="small" /></ListItemIcon>Edit
+            </MenuItem>
+            {!isTrash && (
+              <MenuItem onClick={() => { setMenuAnchor(null); navigate({ page: "pack", id: item.id }); }} data-testid="pack">
+                <ListItemIcon><InventoryIcon fontSize="small" /></ListItemIcon>Pack items into this
+              </MenuItem>
+            )}
+            {!isTrash && item.location !== config.trashId && (
+              <MenuItem disabled={busy} onClick={() => { setMenuAnchor(null); void setLocation(config.trashId); }} data-testid="delete"
+                sx={{ color: "error.main" }}>
+                <ListItemIcon><DeleteIcon fontSize="small" color="error" /></ListItemIcon>Delete
+              </MenuItem>
+            )}
+            {isTrash && (
+              <MenuItem disabled={busy || data.contentsCount === 0} onClick={() => { setMenuAnchor(null); setConfirm("empty"); }}
+                data-testid="empty-trash" sx={{ color: "error.main" }}>
+                <ListItemIcon><DeleteForeverIcon fontSize="small" color="error" /></ListItemIcon>Empty trash
+              </MenuItem>
+            )}
+          </Menu>
+        </Stack>
+      ) : (
+        <>
+          {/* Desktop: button bar above the title */}
+          <Stack direction="row" sx={{ mb: 1, flexWrap: "wrap", gap: 1, alignItems: "center" }}>
+            <Button variant="contained" startIcon={<EditIcon />} onClick={onEdit} data-testid="edit">Edit</Button>
+            {!isTrash && (
+              <>
+                <Button startIcon={<InventoryIcon />} onClick={() => navigate({ page: "pack", id: item.id })} data-testid="pack">Pack items into this</Button>
+                {item.location !== config.trashId && (
+                  <Button color="error" startIcon={<DeleteIcon />} disabled={busy} data-testid="delete"
+                    onClick={() => setLocation(config.trashId)}>Delete</Button>
+                )}
+              </>
+            )}
+            {isTrash && (
+              <Button color="error" variant="outlined" startIcon={<DeleteForeverIcon />} disabled={busy || data.contentsCount === 0}
+                onClick={() => setConfirm("empty")} data-testid="empty-trash">Empty trash</Button>
+            )}
+          </Stack>
+          {title}
+        </>
+      )}
 
       <PhotoStrip photos={item.photos} center />
 
       {!isTrash && (
-        <Box sx={{ mt: 1 }}>
+        <Section title="Location">
           <LocationCard path={path} onSelect={open} onPut={() => setPicking(true)} disabled={busy}
             // In the trash: "Restore" instead of removing the location
             onRemove={item.location !== undefined && item.location !== config.trashId ? () => void setLocation(null) : undefined} />
-        </Box>
+        </Section>
       )}
 
       {item.description && (
-        <Box sx={{ mt: 2, fontSize: "1.1rem", wordBreak: "break-word", "& img": { maxWidth: "100%" } }} data-testid="description"
-          dangerouslySetInnerHTML={{ __html: descriptionToSafeHtml(item.description) }} />
+        <Section title="Description">
+          <Box sx={{ fontSize: "1.05rem", wordBreak: "break-word", "& img": { maxWidth: "100%" }, "& p": { my: 0.5 } }} data-testid="description"
+            dangerouslySetInnerHTML={{ __html: descriptionToSafeHtml(item.description) }} />
+        </Section>
       )}
 
-      <Box sx={{ mt: 2 }}><CodesView codes={item.codes} /></Box>
-      {item.files.length > 0 && <Box sx={{ mt: 2 }}><AttachmentsView files={item.files} /></Box>}
+      {item.codes.length > 0 && <Section title="Codes"><CodesView codes={item.codes} label={false} /></Section>}
+      {item.files.length > 0 && <Section title="Attachments"><AttachmentsView files={item.files} label={false} /></Section>}
 
       <Contents id={item.id} count={data.contentsCount} isTrash={isTrash} />
 
@@ -210,23 +229,18 @@ function ItemView({ data, onEdit }: { data: ItemResponse; onEdit: () => void }) 
 function Contents({ id, count, isTrash }: { id: string; count: number; isTrash: boolean }) {
   const [limit, setLimit] = useState(100);
   const search = useSearch(`location:${id}`, limit, undefined, count > 0);
+  const title = count === 0 ? (isTrash ? "The trash is empty" : "Nothing inside") : `${isTrash ? "In the trash" : "Inside"} (${count})`;
   return (
-    <Box sx={{ mt: 3 }} data-testid="contents">
-      <Stack direction="row" sx={{ alignItems: "center", gap: 1 }}>
-        <Typography variant="h6">
-          {count === 0 ? (isTrash ? "The trash is empty" : "Nothing inside") : `${isTrash ? "In the trash" : "Inside"} (${count})`}
-        </Typography>
-        {!isTrash && (
-          <Button size="small" startIcon={<AddIcon />} onClick={() => navigate({ page: "create", unique: newUnique(), location: id })}
-            data-testid="new-inside">New item inside</Button>
-        )}
-      </Stack>
+    <Section title={title} testId="contents" action={!isTrash && (
+      <Button size="small" startIcon={<AddIcon />} onClick={() => navigate({ page: "create", unique: newUnique(), location: id })}
+        data-testid="new-inside">New item inside</Button>
+    )}>
       {count > 0 && search.data && (
         <>
           <ItemList results={search.data.results} onClick={i => navigate({ page: "item", id: i })} showLocation={false} />
           {search.data.total > search.data.results.length && <Button onClick={() => setLimit(l => l + 100)}>Show more</Button>}
         </>
       )}
-    </Box>
+    </Section>
   );
 }

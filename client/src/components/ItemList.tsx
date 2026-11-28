@@ -38,7 +38,8 @@ export function ItemCard({ result, onClick, showLocation = true }: {
       <Box sx={{ minWidth: 0, flex: 1 }}>
         <Typography sx={{ fontWeight: "bold" }} noWrap>{item.name || <i>(no name)</i>}</Typography>
         {showLocation && path.length > 0 && (
-          <Typography variant="body2" color="text.secondary" noWrap>in {pathText(path)}</Typography>
+          <Typography variant="body2" noWrap data-testid="item-card-location"
+            sx={{ color: "text.disabled", fontSize: "0.8rem" }}>in {pathText(path)}</Typography>
         )}
         {description && (
           <Typography variant="body2" color="text.secondary" noWrap>{description}</Typography>

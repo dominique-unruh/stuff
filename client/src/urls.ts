@@ -80,9 +80,16 @@ export function descriptionToSafeHtml(html: string): string {
   return DOMPurify.sanitize(resolved, { USE_PROFILES: { html: true } });
 }
 
-/** Plain text of an HTML fragment (for previews). */
+/** Elements that start a new line (their text must not be glued to the neighboring text). */
+const LINE_ELEMENTS = "br, p, div, li, ul, ol, h1, h2, h3, h4, h5, h6, blockquote, pre, tr, td, th, hr, table";
+
+/** Plain text of an HTML fragment (for previews); line breaks become spaces. */
 export function htmlToText(html: string): string {
   if (html === "") return "";
   const doc = new DOMParser().parseFromString(html, "text/html");
+  for (const e of doc.body.querySelectorAll(LINE_ELEMENTS)) {
+    e.before(" ");
+    e.after(" ");
+  }
   return (doc.body.textContent ?? "").replace(/\s+/g, " ").trim();
 }

@@ -196,6 +196,15 @@ test("long location paths are truncated to the height of the location picture", 
   await expect(T(page, "item-card").filter({ hasText: "Key" })).toContainText("in Even smaller envelope ‹ Small envelope ‹ Wrapping paper ‹ …");
 });
 
+test("search preview: lines of the description are separated by spaces", async ({ page }) => {
+  await login(page);
+  await createItem(page, { name: "Multiline", description: "<p>Line one</p><p>Line two</p><div>Line three<br>Line four</div><ul><li>A</li><li>B</li></ul>" });
+  await page.reload();
+  await T(page, "search-input").fill("multiline");
+  await expect(T(page, "item-card").filter({ hasText: "Multiline" }))
+    .toContainText("Line one Line two Line three Line four A B");
+});
+
 test("trash: delete, undo, restore, empty", async ({ page }) => {
   await login(page);
   const { item: shelf } = await createItem(page, { name: "Shelf" });

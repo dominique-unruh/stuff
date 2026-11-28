@@ -69,3 +69,19 @@ test("taking a photo with the camera", async ({ page }) => {
   await expect(img).toHaveAttribute("src", /\/files\/.*\/photo-.*\.jpg$/);
   expect(await img.evaluate(e => (e as HTMLImageElement).naturalWidth)).toBeGreaterThan(50);
 });
+
+test("New on the search page takes a photo with the running scanner camera", async ({ page }) => {
+  await login(page);
+  await expect(T(page, "qr-scanner").locator("video")).toBeVisible();
+  // Wait until the camera delivers pictures
+  await expect.poll(() => T(page, "qr-scanner").locator("video").evaluate(v => (v as HTMLVideoElement).videoWidth)).toBeGreaterThan(0);
+  await page.waitForTimeout(500);
+  await T(page, "new-item").click();
+  await expect(T(page, "item-editor").getByTestId("photo-strip").locator("img")).toHaveCount(1);
+  // No camera dialog
+  await expect(page.getByRole("button", { name: "Take photo" })).toHaveCount(0);
+  await T(page, "name-input").fill("Snapshot item");
+  await T(page, "save").click();
+  await expectSnackbar(page, "Saved");
+  await expect(T(page, "item-view").getByTestId("photo-strip").locator("img")).toHaveAttribute("src", /photo-.*\.jpg$/);
+});

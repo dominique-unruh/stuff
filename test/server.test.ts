@@ -329,7 +329,7 @@ describe("compatibility with existing DBs", () => {
     const res = await c.search("");
     expect(res.results.map(r => r.item.name).sort()).toEqual(["Roller skates", "Rubber duck (rainbow)"]);
     const duck = await c.get("5678");
-    expect(duck.path).toEqual([{ id: "1234", name: "Roller skates" }]);
+    expect(duck.path).toEqual([{ id: "1234", name: "Roller skates", photo: "localstuff:1234/test.jpg" }]);
     // Saving an unchanged old item keeps everything except lastmodified
     const before = await readFile(join(c.userDir(), "items/1234.yaml"), "utf-8");
     const skates = await c.get("1234");

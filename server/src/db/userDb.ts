@@ -203,7 +203,9 @@ export class UserDb {
       seen.add(current);
       if (current === TRASH_ID) inTrash = true;
       const loc = items.get(current);
-      path.push(loc ? { id: current, name: loc.item.name } : { id: current, name: "", missing: true });
+      path.push(!loc ? { id: current, name: "", missing: true }
+        : loc.item.photos.length > 0 ? { id: current, name: loc.item.name, photo: loc.item.photos[0] }
+        : { id: current, name: loc.item.name });
       current = loc?.item.location;
     }
     return { path, inTrash };

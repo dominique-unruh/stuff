@@ -54,6 +54,8 @@ export interface SearchPanelProps {
   /** Items to hide from the results (e.g., the item itself when choosing its location) */
   exclude?: ItemId[];
   initialQuery?: string;
+  /** See QrScanner */
+  captureRef?: { current: (() => string | null) | null };
   /** Keep the search field visible when scrolling: distance from the top of the window and background color */
   sticky?: { top: number; bgcolor: string };
 }
@@ -61,7 +63,7 @@ export interface SearchPanelProps {
 /** Touch devices (phones, tablets): an on-screen keyboard appears when typing. */
 const isTouchDevice = typeof window !== "undefined" && window.matchMedia?.("(pointer: coarse)").matches === true;
 
-export function SearchPanel({ visible, onSelect, showFirst, actions, renderNoCodeMatch, onScan, autoFocus, exclude, initialQuery = "", sticky }: SearchPanelProps) {
+export function SearchPanel({ visible, onSelect, showFirst, actions, renderNoCodeMatch, onScan, autoFocus, exclude, initialQuery = "", sticky, captureRef }: SearchPanelProps) {
   const [query, setQuery] = useState(initialQuery);
   const [fromCode, setFromCode] = useState<Code | null>(null);
   const [torch, setTorch] = useState(false);
@@ -108,7 +110,7 @@ export function SearchPanel({ visible, onSelect, showFirst, actions, renderNoCod
   return (
     <Box>
       <Collapse in={showScanner} unmountOnExit>
-        <QrScanner active={visible && showScanner} onDetect={onDetect} torch={torch}
+        <QrScanner active={visible && showScanner} onDetect={onDetect} torch={torch} captureRef={captureRef}
           onTorchUnsupported={() => notify.info("The flashlight is not supported on this device")} />
       </Collapse>
       <Stack direction="row" spacing={1} sx={{ justifyContent: "center", my: 1, flexWrap: "wrap" }}>

@@ -12,14 +12,17 @@ export interface QrScannerProps {
   torch?: boolean;
   onTorchUnsupported?: () => void;
   size?: string;
+  /** Receives a function that returns the current camera picture as JPEG data URL (null if the camera is not running) */
+  captureRef?: { current: (() => string | null) | null };
 }
 
 const constraints: MediaStreamConstraints = {
-  video: { facingMode: "environment", aspectRatio: 1 },
+  // The resolution also matters for photos taken with the scanner camera ("New" button)
+  video: { facingMode: "environment", aspectRatio: 1, width: { ideal: 1280 }, height: { ideal: 1280 } },
   audio: false,
 };
 
-export function QrScanner({ active, onDetect, torch = false, onTorchUnsupported, size = "min(30vh, 80vw)" }: QrScannerProps) {
+export function QrScanner({ active, onDetect, torch = false, onTorchUnsupported, size = "min(30vh, 80vw)", captureRef }: QrScannerProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const [controls, setControls] = useState<IScannerControls | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -65,6 +68,22 @@ export function QrScanner({ active, onDetect, torch = false, onTorchUnsupported,
       setControls(null);
     };
   }, [active]);
+
+  useEffect(() => {
+    if (!captureRef) return;
+    captureRef.current = controls ? () => {
+      const video = videoRef.current;
+      if (!video || video.readyState < 2 || video.videoWidth === 0) return null;
+      const canvas = document.createElement("canvas");
+      canvas.width = video.videoWidth;
+      canvas.height = video.videoHeight;
+      canvas.getContext("2d")!.drawImage(video, 0, 0);
+      return canvas.toDataURL("image/jpeg", 0.9);
+    } : null;
+    return () => {
+      captureRef.current = null;
+    };
+  }, [controls, captureRef]);
 
   useEffect(() => {
     if (!controls) return;

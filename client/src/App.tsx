@@ -56,7 +56,7 @@ const PageFrame = memo(function PageFrame({ entry, visible, onClose }: { entry: 
       content = <ItemPage id={route.id} />;
       break;
     case "create":
-      content = <CreatePage code={route.code} location={route.location} onDone={() => onClose(entry.key)} />;
+      content = <CreatePage unique={route.unique} code={route.code} location={route.location} onDone={() => onClose(entry.key)} />;
       break;
     case "pack":
       content = <PackPage id={route.id} />;

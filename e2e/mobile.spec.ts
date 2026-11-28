@@ -10,7 +10,7 @@ test("mobile screenshots", async ({ page }) => {
   await login(page);
   const { item: house } = await createItem(page, { name: "House" });
   const { item: room } = await createItem(page, { name: "Basement", location: house.id });
-  const { item: shelf } = await createItem(page, { name: "Shelf A", location: room.id });
+  const { item: shelf } = await createItem(page, { name: "Shelf A", location: room.id, photos: [PHOTO] });
   const { item: box } = await createItem(page, {
     name: "Box with Merily's papers", location: shelf.id, photos: [PHOTO, PHOTO],
     description: "<p>Old letters, <b>certificates</b> and photos from the 90s.</p>",

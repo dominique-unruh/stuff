@@ -6,16 +6,20 @@ import ChevronRightIcon from "@mui/icons-material/ChevronRight";
 import { photoUrl } from "../urls.ts";
 
 /** Horizontal strip of photos (like the old app). Clicking a photo opens it large. */
-export function PhotoStrip({ photos, overlay }: {
+export function PhotoStrip({ photos, overlay, center = false }: {
   photos: string[];
   /** Extra controls rendered on top of each photo (editor) */
   overlay?: (photo: string, index: number) => ReactNode;
+  /** Center the photos (as long as they fit; otherwise the strip scrolls from the left as usual) */
+  center?: boolean;
 }) {
   const [viewing, setViewing] = useState<number | null>(null);
   if (photos.length === 0) return null;
   return (
     <>
-      <Box sx={{ display: "flex", gap: 1.5, overflowX: "auto", py: 1 }} data-testid="photo-strip">
+      <Box sx={{ overflowX: "auto", py: 1 }} data-testid="photo-strip">
+        {/* width: max-content + auto margins centers the row when it fits and scrolls normally when not */}
+        <Box sx={{ display: "flex", gap: 1.5, width: "max-content", mx: center ? "auto" : 0 }}>
         {photos.map((photo, i) => (
           <Box key={`${i}:${photo.slice(0, 100)}`} sx={{ position: "relative", flexShrink: 0, height: "30vh", maxHeight: 300 }}>
             <Box component="img" src={photoUrl(photo)} alt={`Photo ${i + 1}`} onClick={() => setViewing(i)}
@@ -23,6 +27,7 @@ export function PhotoStrip({ photos, overlay }: {
             {overlay?.(photo, i)}
           </Box>
         ))}
+        </Box>
       </Box>
       <PhotoViewer photos={photos} index={viewing} onChange={setViewing} />
     </>

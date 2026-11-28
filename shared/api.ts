@@ -12,6 +12,8 @@ export interface PathEntry {
   name: string;
   /** The referenced item does not exist */
   missing?: boolean;
+  /** First photo of the referenced item */
+  photo?: string;
 }
 
 export interface SearchResult extends VersionedItem {

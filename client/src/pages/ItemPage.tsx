@@ -1,12 +1,10 @@
 import { useState } from "react";
 import {
   Alert, Box, Button, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle, IconButton, ListItemIcon, Menu, MenuItem,
-  Paper, Stack, Tooltip, Typography, useMediaQuery, useTheme,
+  Paper, Stack, Typography, useMediaQuery, useTheme,
 } from "@mui/material";
 import MoreVertIcon from "@mui/icons-material/MoreVert";
-import { RemoveLocationIcon } from "../components/RemoveLocationIcon.tsx";
 import EditIcon from "@mui/icons-material/Edit";
-import MoveToInboxIcon from "@mui/icons-material/MoveToInbox";
 import DeleteIcon from "@mui/icons-material/Delete";
 import RestoreFromTrashIcon from "@mui/icons-material/RestoreFromTrash";
 import DeleteForeverIcon from "@mui/icons-material/DeleteForever";
@@ -22,7 +20,7 @@ import { ItemEditor } from "../components/ItemEditor.tsx";
 import { PhotoStrip } from "../components/Photos.tsx";
 import { CodesView } from "../components/Codes.tsx";
 import { AttachmentsView } from "../components/Attachments.tsx";
-import { LocationPath } from "../components/LocationPath.tsx";
+import { LocationCard } from "../components/LocationPath.tsx";
 import { LocationPicker } from "../components/LocationPicker.tsx";
 import { ItemList } from "../components/ItemList.tsx";
 
@@ -120,7 +118,6 @@ function ItemView({ data, onEdit }: { data: ItemResponse; onEdit: () => void }) 
         <Button variant="contained" startIcon={<EditIcon />} onClick={onEdit} data-testid="edit">Edit</Button>
         {!isTrash && (
           <>
-            <Button startIcon={<MoveToInboxIcon />} onClick={() => setPicking(true)} disabled={busy} data-testid="put">Put</Button>
             {phone
               ? (
                 <>
@@ -162,19 +159,13 @@ function ItemView({ data, onEdit }: { data: ItemResponse; onEdit: () => void }) 
         {isTrash ? "🗑 " : ""}{item.name || <i>(no name)</i>}
       </Typography>
 
-      <PhotoStrip photos={item.photos} />
+      <PhotoStrip photos={item.photos} center />
 
       {!isTrash && (
-        <Box sx={{ display: "flex", alignItems: "center", gap: 1, mt: 1 }} data-testid="location">
-          <Typography sx={{ fontWeight: "bold", flexShrink: 0 }}>Location:</Typography>
-          {item.location !== undefined && item.location !== config.trashId && (
-            <Tooltip title="Remove location">
-              <IconButton size="small" disabled={busy} onClick={() => setLocation(null)} aria-label="remove location" data-testid="remove-location">
-                <RemoveLocationIcon />
-              </IconButton>
-            </Tooltip>
-          )}
-          {path.length > 0 ? <LocationPath path={path} onSelect={open} /> : <Typography color="text.secondary">none</Typography>}
+        <Box sx={{ mt: 1 }}>
+          <LocationCard path={path} onSelect={open} onPut={() => setPicking(true)} disabled={busy}
+            // In the trash: "Restore" instead of removing the location
+            onRemove={item.location !== undefined && item.location !== config.trashId ? () => void setLocation(null) : undefined} />
         </Box>
       )}
 

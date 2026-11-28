@@ -3,9 +3,13 @@ import { login, apiCall, createItem, expectSnackbar, PNG_BYTES, CONTEXT, T } fro
 
 test("create an item with photo upload, typed code, description; then find and view it", async ({ page }) => {
   await login(page);
+  // With the scanner camera off, "New" opens the camera dialog (like the old app); close it.
+  // (With the camera on, "New" takes the photo directly, see scan.spec.ts.)
+  await T(page, "toggle-camera").click();
+  await expect(T(page, "qr-scanner")).toHaveCount(0);
   await T(page, "new-item").click();
   await expect(T(page, "item-editor")).toBeVisible();
-  // The camera dialog opens automatically for new items (like the old app); close it
+  await expect(page.getByRole("button", { name: "Take photo" })).toBeVisible();
   await page.getByRole("button", { name: "Cancel" }).last().click();
 
   await T(page, "name-input").fill("Roller skates");
@@ -168,22 +172,28 @@ test("locations: put, path, contents, remove", async ({ page }) => {
   await expect(T(page, "item-card").filter({ hasText: "Hammer" })).toContainText("in Box 3 ‹ Basement");
 });
 
-test("long location paths are collapsed", async ({ page }) => {
+test("long location paths are truncated to the height of the location picture", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
   await login(page);
   let location: string | undefined;
-  for (const name of ["House", "Basement", "Shelf", "Box", "Bag"]) {
+  const names = ["House", "Basement", "Shelf", "Box", "Bag", "Very long pocket name", "Another inner pouch", "Tiny case",
+    "Wrapping paper", "Small envelope", "Even smaller envelope"];
+  for (const name of names) {
     location = (await createItem(page, { name, location })).item.id;
   }
   const { item } = await createItem(page, { name: "Key", location });
   await page.goto(`${CONTEXT}/#item/${item.id}`);
-  // The collapsed part is an "…" icon button that expands the full path
-  await expect(T(page, "location-path")).toHaveText("Bag‹Box‹Shelf‹");
-  await T(page, "location-path").screenshot({ path: "test-results/shots/collapsed-path.png" });
-  await T(page, "location-path").getByRole("button", { name: "Show path" }).click();
-  await expect(T(page, "location-path")).toHaveText("Bag‹Box‹Shelf‹Basement‹House");
+  const path = T(page, "location-path");
+  await expect(path).toHaveText([...names].reverse().join("‹"));
+  // At most 3 lines (the height of the 64px picture), the rest is cut off with "…"
+  expect(await path.evaluate(e => e.clientHeight)).toBeLessThanOrEqual(64);
+  expect(await path.evaluate(e => e.scrollHeight > e.clientHeight)).toBe(true);
+  // The innermost location is bold
+  expect(await path.locator("button").first().evaluate(e => getComputedStyle(e).fontWeight)).toBe("700");
+  await T(page, "location").screenshot({ path: "test-results/shots/location-card.png" });
   await page.getByRole("link", { name: "search" }).click();
   await T(page, "search-input").fill("key");
-  await expect(T(page, "item-card").filter({ hasText: "Key" })).toContainText("in Bag ‹ Box ‹ Shelf ‹ …");
+  await expect(T(page, "item-card").filter({ hasText: "Key" })).toContainText("in Even smaller envelope ‹ Small envelope ‹ Wrapping paper ‹ …");
 });
 
 test("trash: delete, undo, restore, empty", async ({ page }) => {
